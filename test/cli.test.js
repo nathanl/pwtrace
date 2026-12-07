@@ -90,6 +90,54 @@ describe("CLI exit codes", () => {
       }
     });
 
+    it("suggests the closest command for a typo", () => {
+      for (const [typo, command] of [
+        ["sumary", "summary"],
+        ["scrnshot", "screenshot"],
+        ["netwrok", "network"],
+      ]) {
+        const res = cli([typo, TRACE]);
+        expect(res.code, typo).to.equal(1);
+        expect(res.stderr).to.equal(
+          `Error: '${typo}' is not a command or a trace file. Did you mean 'pwtrace ${command}'?\n`,
+        );
+      }
+    });
+
+    it("finds the typo after global options", () => {
+      const res = cli(["--max-entries", "100", "sumary", TRACE]);
+      expect(res.stderr).to.include("Did you mean 'pwtrace summary'?");
+    });
+
+    it("lists the commands for an unknown word", () => {
+      const res = cli(["bogus"]);
+      expect(res.code).to.equal(1);
+      expect(res.stderr).to.include(
+        "'bogus' is not a command or a trace file. Commands: show, summary,",
+      );
+    });
+
+    it("still treats paths and .zip names as trace files", () => {
+      expect(cli(["missing.zip"]).stderr).to.include("Trace file not found");
+      expect(cli(["dir/missing"]).stderr).to.include("Trace file not found");
+      expect(cli([TRACE]).code).to.equal(0);
+    });
+
+    it("runs show for an existing trace file without an extension", () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pwtrace-noext-"));
+      try {
+        fs.copyFileSync(TRACE, path.join(dir, "mytrace"));
+        const res = spawnSync(process.execPath, [CLI, "mytrace"], {
+          cwd: dir,
+          encoding: "utf8",
+        });
+        expect(res.status).to.equal(0);
+        expect(res.stdout).to.include("Result: PASSED");
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
     it("rejects unknown options", () => {
       expect(cli(["--safe", "show", TRACE]).code).to.equal(1);
     });

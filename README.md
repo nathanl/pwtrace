@@ -49,6 +49,8 @@ pwtrace --help
 pwtrace screenshot --help
 ```
 
+`show` is the default command, so `pwtrace trace.zip` works. A first word that isn't a command, an existing file or a path (no `/` and no `.zip`) is reported as a mistyped command, with the closest match: `Error: 'sumary' is not a command or a trace file. Did you mean 'pwtrace summary'?`
+
 ## Usage
 
 ### `show <tracefile>` - Overview (default command)
@@ -469,7 +471,7 @@ Each command returns the minimum needed for that level of investigation.
 ## Exit codes
 
 - 0: command succeeded (parsing and rendering ok)
-- 1: CLI usage error or invalid arguments (e.g. non-numeric step, unknown option, conflicting flags, screenshot `--index` out of range)
+- 1: CLI usage error or invalid arguments (e.g. non-numeric step, unknown option, mistyped command, conflicting flags, screenshot `--index` out of range)
 - 2: trace could not be read or parsed (missing/corrupt/unsupported/over size limits), or lacks the requested data (e.g. no DOM snapshot for a step)
 - 3: requested step not found or out of range
 

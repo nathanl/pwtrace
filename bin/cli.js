@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+const fs = require("fs");
 const { Command, Option } = require("commander");
 const showCommand = require("../lib/commands/show");
 const summaryCommand = require("../lib/commands/summary");
@@ -85,7 +86,7 @@ program
 
  EXIT CODES:
    0  Success (even if the trace's test FAILED; use --format json to check)
-   1  Usage error or invalid arguments
+   1  Usage error, invalid arguments or mistyped command
    2  Trace could not be read or parsed, or lacks the requested data
    3  Requested step not found
 `,
@@ -414,4 +415,58 @@ program.hook("preAction", (thisCommand) => {
   }
 });
 
+// Number of single-character edits to turn a into b
+function editDistance(a, b) {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(
+        prev[j] + 1,
+        row[j - 1] + 1,
+        prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    }
+    prev = row;
+  }
+  return prev[b.length];
+}
+
+// "show" is the default command, so commander reads any unknown first word
+// as a trace file ("pwtrace sumary t.zip" -> show with two arguments).
+// Catch words that aren't commands, files or path-like, and say so.
+function checkCommandName(argv) {
+  const valueOptions = new Set(
+    program.options.filter((o) => o.required || o.optional).map((o) => o.long),
+  );
+  let word;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "--") return;
+    if (arg.startsWith("-")) {
+      if (valueOptions.has(arg)) i++;
+      continue;
+    }
+    word = arg;
+    break;
+  }
+  if (word === undefined) return;
+
+  const names = program.commands.map((c) => c.name());
+  const looksLikeFile =
+    /[\\/]/.test(word) || /\.zip$/i.test(word) || fs.existsSync(word);
+  if (names.includes(word) || word === "help" || looksLikeFile) return;
+
+  const closest = names
+    .map((name) => ({ name, distance: editDistance(word, name) }))
+    .sort((a, b) => a.distance - b.distance)[0];
+  const hint =
+    closest && closest.distance <= Math.max(2, Math.floor(word.length / 3))
+      ? `Did you mean 'pwtrace ${closest.name}'?`
+      : `Commands: ${names.join(", ")} (see pwtrace --help)`;
+  console.error(`Error: '${word}' is not a command or a trace file. ${hint}`);
+  process.exit(EXIT_CODES.USAGE);
+}
+
+checkCommandName(process.argv.slice(2));
 program.parseAsync();
