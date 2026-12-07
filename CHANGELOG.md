@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `console` shows a message logged several times in a row once, e.g. `polling (×5, last at 2.10s)`, and shows where errors were logged (`at https://example.com/app.js:212`). JSON messages have a `location` (`url`, `line`, `column`, counted from 1) and still list every repeat. Empty values in logged objects' previews show as `""` (`{3: "", 6: Object}`)
 - `show` sizes its columns by their content: a column made wide by a few long cells (e.g. Error, with one failure in a long run) is narrowed first, leaving the room to columns that need it, such as Target. A column with nothing in it (Error, when nothing failed) is left out, and lines have no trailing spaces (`--wide` padded every row to the longest error)
 - `show` and `summary` say why the test failed on the result line: `Result: FAILED at step 27: <first line of its error>`, so the table's Error column, which is cut to fit, isn't needed to see it. `show`'s header is now two lines (`Duration | Actions`, then `Result`)
 - `show` and `summary` list recovered errors under the result, grouped by action and message with the steps they happened at, and note common kinds: "Execution context was destroyed" (a navigation race; usually harmless) and invalid selectors (probably a test bug, as they can never match). JSON `recovered_errors` entries have a `note`
@@ -36,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `step --format json` and the actions in `show --format json` had `"failed_step": null` on every action; it's now only on groups, the only actions it applies to
 - `Duration` in `show` and `summary` (`duration_ms` in JSON) ran from the first action's start, not the trace's, so it was shorter than the end of the last step as shown by other commands, which time from the trace's start. It now runs from the trace's start too
 - A failed `expect` in traces without the test runner's record said only "Expect failed". pwtrace now describes it from the call: the locator, what was expected, the last value received and the timeout, e.g. `Expected #status to have text "Welcome", received "Not found" (timed out after 500ms)`, in `show`, `step` and JSON. `step --format json` keeps the recorded message as `error_raw`, and `step` marks such failures "(timeout)"
 - `Result: FAILED` for runs that passed: any failed action failed the run, even one the test caught and carried on from (e.g. an `evaluateExpression` interrupted by a navigation). Playwright Test traces now use the runner's record of whether the test failed; for other traces, the run FAILED if its last action (other than a test step) did. Other failed actions are "recovered errors": still ✗, marked "(recovered)", and counted in the result (`Result: PASSED (2 recovered errors)`). JSON adds `failed_step` and `recovered_errors` to `show`, `recovered_errors` to `summary`, and `recovered` and `failed_step` to each action. `summary`'s "at step N" is now the step that failed the test, not the first failed action

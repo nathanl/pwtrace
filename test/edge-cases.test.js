@@ -388,6 +388,15 @@ describe("Edge cases", () => {
         recovered: false,
         failed_step: 4,
       });
+      // Only groups have failed_step
+      expect(show.actions[3]).not.to.have.property("failed_step");
+      expect(
+        JSON.parse(cli("step", file, "4", "--format", "json").stdout),
+      ).not.to.have.property("failed_step");
+      expect(
+        JSON.parse(cli("step", file, "3", "--format", "json").stdout)
+          .failed_step,
+      ).to.equal(4);
 
       const text = cli("show", file).stdout;
       expect(text).to.include(
@@ -471,7 +480,8 @@ describe("Edge cases", () => {
 
     it("says once that the trace only has a preview of them", () => {
       const text = cli("console", file).stdout;
-      expect(text).to.include("update: {3: , 6: Object}");
+      // Empty values in the preview are empty strings
+      expect(text).to.include('update: {3: "", 6: Object}');
       expect(text.match(/Note: logged objects/g)).to.have.length(1);
       const json = JSON.parse(cli("console", file, "--format", "json").stdout);
       expect(json.map((m) => m.object_preview)).to.deep.equal([false, true]);
@@ -480,6 +490,49 @@ describe("Edge cases", () => {
     it("says nothing when no objects were logged", () => {
       const text = cli("console", LOGIN).stdout;
       expect(text).not.to.include("Note: logged objects");
+    });
+  });
+
+  describe("console repeats and locations", () => {
+    const message = (messageType, text, time, lineNumber) => ({
+      type: "console",
+      messageType,
+      text,
+      args: [{ preview: text, value: text }],
+      location: {
+        url: "https://app.test/main.js",
+        lineNumber,
+        columnNumber: 4,
+      },
+      time,
+    });
+    let file;
+    before(() => {
+      file = makeTrace("console-repeats", [
+        ...click("c@1", 10, 100),
+        ...[20, 30, 40].map((t) => message("log", "polling", t, 1)),
+        message("error", "boom", 50, 41),
+        message("log", "polling", 60, 1),
+      ]);
+    });
+
+    it("text collapses a message logged several times in a row", () => {
+      const text = cli("console", file).stdout;
+      expect(text).to.include("[log    ] 0.02s  polling (×3, last at 0.04s)\n");
+      expect(text).to.include("[log    ] 0.06s  polling\n");
+    });
+
+    it("text says where errors were logged; JSON where every message was", () => {
+      expect(cli("console", file).stdout).to.include(
+        "[error  ] 0.05s  boom\n          at https://app.test/main.js:42\n",
+      );
+      const json = JSON.parse(cli("console", file, "--format", "json").stdout);
+      expect(json).to.have.length(5);
+      expect(json[3].location).to.deep.equal({
+        url: "https://app.test/main.js",
+        line: 42,
+        column: 5,
+      });
     });
   });
 

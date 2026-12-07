@@ -94,7 +94,7 @@ Recovered errors:
    1× hover: Unexpected token "" while parsing css selector "[data-x=foo" (invalid selector: probably a test bug, as it can never match) — step 44
 ```
 
-They can still point at a real bug, such as a typo in a selector the test swallowed: an invalid selector can never match, so the step silently did nothing. A test step (group) is ✗ when a failure that failed the test happened inside it, and its Error says which step, e.g. `step 27 failed`. In JSON, `failed_step` is the step that failed the test, `recovered_errors` lists the others (with a `note` for the kinds above), and each action has `recovered` and (for groups) `failed_step`.
+They can still point at a real bug, such as a typo in a selector the test swallowed: an invalid selector can never match, so the step silently did nothing. A test step (group) is ✗ when a failure that failed the test happened inside it, and its Error says which step, e.g. `step 27 failed`. In JSON, `failed_step` is the step that failed the test, `recovered_errors` lists the others (with a `note` for the kinds above), and each action has `recovered` and (for groups only) `failed_step`.
 
 #### Test Step Support
 
@@ -215,12 +215,12 @@ pwtrace console trace.zip --step 4
 Output:
 
 ```
-[warning] 1.44s  [.WebGL-0x13c001c1000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
-[warning] 1.44s  [.WebGL-0x13c001b8600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
-[error]   2.00s  Uncaught TypeError: Cannot read properties of undefined (reading 'id')
+[warning] 1.44s  GPU stall due to ReadPixels (×4, last at 1.52s)
+[error  ] 2.00s  Uncaught TypeError: Cannot read properties of undefined (reading 'id')
+          at https://example.com/assets/app.js:212
 ```
 
-The time is when the message was logged, in seconds since the trace started. Logged objects and arrays appear as the trace records them: the browser's preview, one level deep (nested values show as `Object` or `Array(n)`) and only the first few properties. The trace doesn't have their full contents, so the output ends with a note saying so when any were logged; in JSON, such messages have `"object_preview": true`. Uncaught page errors (exceptions and unhandled promise rejections) are included as `error` messages starting with `Uncaught`. In JSON output they have `"kind": "pageerror"`.
+The time is when the message was logged, in seconds since the trace started. A message logged several times in a row is shown once, with a count and the time of the last one. Errors show where they were logged (`at <url>:<line>`); in JSON, every message has a `location` (`url`, `line`, `column`, counted from 1), and repeats are listed one by one. Logged objects and arrays appear as the trace records them: the browser's preview, one level deep (nested values show as `Object` or `Array(n)`) and only the first few properties. The trace doesn't have their full contents, so the output ends with a note saying so when any were logged (empty values in the preview are empty strings, shown as `""`); in JSON, such messages have `"object_preview": true`. Uncaught page errors (exceptions and unhandled promise rejections) are included as `error` messages starting with `Uncaught`. In JSON output they have `"kind": "pageerror"`.
 
 **Options:**
 

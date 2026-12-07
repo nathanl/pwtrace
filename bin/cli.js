@@ -251,10 +251,13 @@ program
    pwtrace console trace.zip --step 4 --level warning
  
  OUTPUT:
-   [warning] 1.44s  GPU stall due to ReadPixels
-   [error]   2.00s  Cannot read property 'id' of undefined
+   [warning] 1.44s  GPU stall due to ReadPixels (×4, last at 1.52s)
+   [error  ] 2.00s  Cannot read property 'id' of undefined
+             at https://example.com/assets/app.js:212
  
- Times are seconds since the trace started. Uncaught page errors
+ Times are seconds since the trace started. A message repeated in a row
+ is shown once with a count; errors show where they were logged (JSON
+ has a location for every message). Uncaught page errors
  (exceptions, unhandled rejections) are included as errors whose text
  starts with "Uncaught". Logged objects show only the browser's preview
  (e.g. {user: Object, n: 3}): the trace doesn't have their contents.
