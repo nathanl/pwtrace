@@ -9,6 +9,7 @@ const consoleCommand = require("../lib/commands/console");
 const domCommand = require("../lib/commands/dom");
 const screenshotCommand = require("../lib/commands/screenshot");
 const networkCommand = require("../lib/commands/network");
+const triageCommand = require("../lib/commands/triage");
 const { version } = require("../package.json");
 const { setLimits } = require("../lib/trace");
 const {
@@ -81,6 +82,7 @@ program
    All interactive UI:   pwtrace dom trace.zip --step <N> --interactive
    Find element:         pwtrace dom trace.zip --step <N> --selector "#login"
    Network failures:     pwtrace network trace.zip --failed
+   Many traces at once:  pwtrace triage test-results/
    JSON for piping:      pwtrace show trace.zip --format json | jq '.actions'
 
  OUTPUT FORMATS:
@@ -473,6 +475,41 @@ program
 `,
   )
   .action(run(networkCommand));
+
+program
+  .command("triage <paths...>")
+  .description(
+    "Sort many traces (files, or folders searched for .zip files) by what went wrong",
+  )
+  .option("--failed", "List only traces that failed or couldn't be read")
+  .option("--wide", WIDE_HELP)
+  .addOption(formatOption({ table: true }))
+  .addHelpText(
+    "after",
+    `
+ EXAMPLES:
+   pwtrace triage test-results/
+   pwtrace triage test-results/ --failed
+   pwtrace triage a.zip b.zip --format json
+
+ OUTPUT:
+   3 traces: 1 failed, 2 passed (1 with recovered errors)
+   1 trace with steps close to timeout, 1 with console errors
+
+    Trace     | Result | Duration | Step | Recovered | Near timeout | Console errors | Error
+   ───────────────────────────────────────────────────────────────────────────────────────────
+    login.zip | FAILED | 5.6s     | 27   | 1         |              | 2              | Expected #status …
+    cart.zip  | PASSED | 3.1s     |      | 13        | 1            |                |
+    home.zip  | PASSED | 1.2s     |      |           |              |                |
+
+ Worst first: traces that couldn't be read (UNREADABLE, with the reason),
+ failed, passed with recovered errors, near timeouts or console errors,
+ then clean passes. Step and Error say where and why a trace failed.
+ Recovered, Near timeout and Console errors are counts; see show and
+ console for each trace. JSON has the totals and a record per trace.
+`,
+  )
+  .action(run(triageCommand));
 
 // Apply global limit flags once they have been parsed
 program.hook("preAction", (thisCommand) => {

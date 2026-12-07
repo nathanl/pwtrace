@@ -20,6 +20,7 @@ You could probably use it for other CLI workflows too.
 - DOM state and element queries at any step (`dom`)
 - Extract screenshots at a step or failure (`screenshot`)
 - Network request table or JSON (`network`)
+- Many traces at once, sorted by what went wrong (`triage`)
 - JSON output for most commands for programmatic use
 
 ## Requirements
@@ -468,6 +469,42 @@ Repeated failures are listed once, with a count, the range of their durations, w
 - `--full-urls` - Show URLs in full, query strings included. With `--failed`, only identical URLs are grouped
 - `--no-group` - With `--failed`, list every failed request instead of grouping repeats
 - `--wide` - Show the table in full instead of cutting it to fit the terminal (see [`show`](#show-tracefile---overview-default-command))
+- `--format <format>` - Output format: `table` (or `text`), `json` (default: `table`)
+
+### `triage <paths...>` - Many traces at once
+
+Reads every trace given, searching folders (and their subfolders) for `.zip` files, and lists them worst first: traces that couldn't be read, then failed ones, then those that passed with recovered errors, steps close to timeout or console errors, then clean passes. For each, it shows the result, duration, the step it failed at and the first line of why, and how many recovered errors, near timeouts and console errors it had. Use `show` and the other commands on a trace to look closer.
+
+```bash
+pwtrace triage test-results/
+pwtrace triage test-results/ --failed
+pwtrace triage a.zip b.zip --format json
+```
+
+Output:
+
+```
+6 traces: 4 failed, 1 unreadable, 1 passed (0 with recovered errors)
+0 traces with steps close to timeout, 5 with console errors
+
+In /home/me/test-results:
+
+ Trace                | Result     | Duration | Step | Recovered | Near timeout | Console errors | Error
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ bad.zip              | UNREADABLE |          |      |           |              |                | Failed to read zip file: ADM-ZIP: Invalid or unsupported zip format. No END header found
+ local-login.zip      | FAILED     | 1.2s     | 10   |           |              | 4              | Timeout 1000ms exceeded.
+ multi-page.zip       | FAILED     | 3.5s     | 10   |           |              | 2              | Timeout 1000ms exceeded.
+ runner-throw.zip     | FAILED     | 1.5s     |      |           |              | 2              | Something broke outside any step
+ runner.zip           | FAILED     | 2.7s     | 10   |           |              | 2              | expect(locator).toHaveText(expected) failed
+ local-login-pass.zip | PASSED     | 202ms    |      |           |              | 4              |
+```
+
+A trace that can't be read doesn't stop the others: it's listed as UNREADABLE, with the reason in Error. In JSON, `totals` has the counts and `traces` a record per trace (`file`, `result`, `duration_ms`, `actions`, `failed_step`, `error`, `recovered_errors`, `near_timeouts`, `console_errors`). A missing path, or no `.zip` files found, exits 1.
+
+**Options:**
+
+- `--failed` - List only traces that failed or couldn't be read
+- `--wide` - Show the table in full instead of cutting it to fit the terminal
 - `--format <format>` - Output format: `table` (or `text`), `json` (default: `table`)
 
 ## JSON Output
