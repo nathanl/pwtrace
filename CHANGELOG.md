@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-07
+
 ### Added
 
 - `compare <a> <b>` compares two runs of the same test, e.g. a passing and a failing one. Steps are matched by what they did (test step, action, locator or URL), ignoring values that change from run to run (emails, IDs and tokens in step titles and URLs, ports, queries), as step numbers differ between runs; repeats such as polling count once. It shows the first difference side by side, responses, failed requests and console errors that happened at a different point (a race shows up as a change of order, especially across the failing step), those only one run had, and waiting steps whose duration changed by 2× and 200ms or more. Steps at the same point that differ only in quoted text that looks generated (a number of 3 or more digits, e.g. a link named `'Alpha Town 14562'` in one run and `'Beta 16834'` in the other) are matched, marked `≈`, and listed when the runs otherwise did the same; "Outcome differs" pairs the first step that passed in one run and failed in the other, with its share of its timeout in each; and a request with a different result in each run is listed once, under "Different result"
@@ -166,7 +168,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Security features: zip validation, redaction of sensitive headers, output sanitization
 - Environment variables for tuning safety limits
 
-[Unreleased]: https://github.com/nathanl/pwtrace/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/nathanl/pwtrace/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/nathanl/pwtrace/compare/v0.3.0...v1.0.0
 [0.3.0]: https://github.com/nathanl/pwtrace/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/nathanl/pwtrace/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/nathanl/pwtrace/releases/tag/v0.1.0
