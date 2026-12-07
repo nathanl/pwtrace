@@ -1,7 +1,0 @@
-# To do
-
-Stories for known problems and improvements, mostly from hands-on testing before 0.4.0. Each file describes the problem, how to reproduce it, and what "done" looks like. Delete a story's file when it's done, and add a CHANGELOG entry as usual.
-
-Ordered roughly by value for LLM debugging:
-
-(None right now.)
