@@ -109,12 +109,22 @@ describe("CLI exit codes", () => {
       expect(res.stderr).to.include("Did you mean 'pwtrace summary'?");
     });
 
-    it("lists the commands for an unknown word", () => {
-      const res = cli(["bogus"]);
+    it("lists the commands for an unknown word before a trace file", () => {
+      const res = cli(["bogus", TRACE]);
       expect(res.code).to.equal(1);
       expect(res.stderr).to.include(
         "'bogus' is not a command or a trace file. Commands: show, summary,",
       );
+    });
+
+    it("treats a lone word unlike any command as a missing trace file", () => {
+      for (const args of [["mytrace"], ["trace", "--format", "json"]]) {
+        const res = cli(args);
+        expect(res.code, args.join(" ")).to.equal(2);
+        expect(res.stderr).to.equal(
+          `Error: Trace file not found: ${args[0]}\n`,
+        );
+      }
     });
 
     it("still treats paths and .zip names as trace files", () => {

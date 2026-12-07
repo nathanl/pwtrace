@@ -164,6 +164,12 @@ describe("DOM utilities", () => {
       expect(nodes[0].text).to.equal("Submit");
     });
 
+    it("includes elements with no attributes or children", () => {
+      const input = ["FORM", {}, ["TEXTAREA"], ["BUTTON"]];
+      const nodes = findAllNodes(input, isInteractive);
+      expect(nodes.map((n) => n.tag)).to.deep.equal(["TEXTAREA", "BUTTON"]);
+    });
+
     it("should handle nested structures", () => {
       const input = [
         "HTML",

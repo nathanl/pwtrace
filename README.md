@@ -49,7 +49,7 @@ pwtrace --help
 pwtrace screenshot --help
 ```
 
-`show` is the default command, so `pwtrace trace.zip` works. A first word that isn't a command, an existing file or a path (no `/` and no `.zip`) is reported as a mistyped command, with the closest match: `Error: 'sumary' is not a command or a trace file. Did you mean 'pwtrace summary'?`
+`show` is the default command, so `pwtrace trace.zip` works. A first word that isn't a command, an existing file or a path (no `/` and no `.zip`) is reported as a mistyped command (exit code 1) when it's close to a command name, with the closest match: `Error: 'sumary' is not a command or a trace file. Did you mean 'pwtrace summary'?`, or when a trace file follows it (`pwtrace bogus trace.zip`). Otherwise it's taken as a trace file name, so `pwtrace mytrace` reports `Trace file not found` (exit code 2).
 
 ## Usage
 

@@ -230,5 +230,43 @@ describe("Edge cases", () => {
         "5 messages (1 errors, 1 warnings, 1 logs, 2 other)",
       );
     });
+
+    it("step lists failed asserts with the step's console errors", () => {
+      expect(cli("step", file, "1").stdout).to.include("an assert");
+      const out = JSON.parse(cli("step", file, "1", "--format", "json").stdout);
+      expect(out.console_errors).to.deep.equal(["an assert"]);
+    });
+  });
+
+  describe("network data", () => {
+    it("network --format json prints [] when the trace has no network data", () => {
+      const file = makeTrace("no-network", click("c@1", 10, 100));
+      const res = cli("network", file, "--format", "json");
+      expect(res.code).to.equal(0);
+      expect(JSON.parse(res.stdout)).to.deep.equal([]);
+      expect(cli("network", file).stdout).to.include(
+        "No network data found in trace",
+      );
+    });
+
+    it("a trace.network line that isn't an object is skipped", () => {
+      const file = makeTrace("null-network", click("c@1", 10, 100), {
+        "trace.network": "null\n42\n",
+      });
+      const res = cli("network", file, "--format", "json");
+      expect(res.code).to.equal(0);
+      expect(JSON.parse(res.stdout)).to.deep.equal([]);
+    });
+
+    it("step still shows a step when trace.network is corrupt", () => {
+      const file = makeTrace("bad-network", click("c@1", 10, 100), {
+        "trace.network": "{not json\n",
+      });
+      expect(cli("network", file).code).to.equal(2);
+      const res = cli("step", file, "1");
+      expect(res.code).to.equal(0);
+      expect(res.stdout).to.include("Step 1: click");
+      expect(res.stderr).to.include("Warning: Failed to parse trace.network");
+    });
   });
 });

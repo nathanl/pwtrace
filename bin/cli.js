@@ -439,12 +439,14 @@ function editDistance(a, b) {
 
 // "show" is the default command, so commander reads any unknown first word
 // as a trace file ("pwtrace sumary t.zip" -> show with two arguments).
-// Catch words that aren't commands, files or path-like, and say so.
+// Catch words that are probably mistyped commands, and say so: those close
+// to a command name, and those followed by a trace file. Anything else
+// (e.g. "pwtrace mytrace") is left to show to report as a missing file.
 function checkCommandName(argv) {
   const valueOptions = new Set(
     program.options.filter((o) => o.required || o.optional).map((o) => o.long),
   );
-  let word;
+  let wordIndex = -1;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--") return;
@@ -452,23 +454,29 @@ function checkCommandName(argv) {
       if (valueOptions.has(arg)) i++;
       continue;
     }
-    word = arg;
+    wordIndex = i;
     break;
   }
-  if (word === undefined) return;
+  if (wordIndex < 0) return;
+  const word = argv[wordIndex];
 
   const names = program.commands.map((c) => c.name());
-  const looksLikeFile =
-    /[\\/]/.test(word) || /\.zip$/i.test(word) || fs.existsSync(word);
-  if (names.includes(word) || word === "help" || looksLikeFile) return;
+  const looksLikeFile = (arg) =>
+    /[\\/]/.test(arg) || /\.zip$/i.test(arg) || fs.existsSync(arg);
+  if (names.includes(word) || word === "help" || looksLikeFile(word)) return;
 
   const closest = names
     .map((name) => ({ name, distance: editDistance(word, name) }))
     .sort((a, b) => a.distance - b.distance)[0];
-  const hint =
-    closest && closest.distance <= Math.max(2, Math.floor(word.length / 3))
-      ? `Did you mean 'pwtrace ${closest.name}'?`
-      : `Commands: ${names.join(", ")} (see pwtrace --help)`;
+  const isClose =
+    closest && closest.distance <= Math.max(2, Math.floor(word.length / 3));
+  const traceFollows = argv
+    .slice(wordIndex + 1)
+    .some((arg) => !arg.startsWith("-") && looksLikeFile(arg));
+  if (!isClose && !traceFollows) return;
+  const hint = isClose
+    ? `Did you mean 'pwtrace ${closest.name}'?`
+    : `Commands: ${names.join(", ")} (see pwtrace --help)`;
   console.error(`Error: '${word}' is not a command or a trace file. ${hint}`);
   process.exit(EXIT_CODES.USAGE);
 }
