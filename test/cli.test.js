@@ -94,6 +94,53 @@ describe("CLI exit codes", () => {
       expect(cli(["--safe", "show", TRACE]).code).to.equal(1);
     });
 
+    it("rejects an unknown --format on every command", () => {
+      const commands = [
+        ["show", TRACE],
+        ["summary", TRACE],
+        ["step", TRACE, "1"],
+        ["console", TRACE],
+        ["dom", TRACE, "--step", "1"],
+        ["screenshot", TRACE, "--step", "1", "--list"],
+        ["network", TRACE],
+      ];
+      for (const args of commands) {
+        const res = cli([...args, "--format", "xml"]);
+        expect(res.code, args[0]).to.equal(1);
+        expect(res.stderr, args[0]).to.include("Allowed choices are");
+      }
+    });
+
+    it("accepts text and table for show and network", () => {
+      for (const cmd of ["show", "network"]) {
+        for (const format of ["text", "table"]) {
+          expect(cli([cmd, TRACE, "--format", format]).code).to.equal(0);
+        }
+      }
+    });
+
+    it("rejects dom --raw with --interactive or --selector", () => {
+      for (const flag of [["--interactive"], ["--selector", "a"]]) {
+        const res = cli(["dom", TRACE, "--step", "2", "--raw", ...flag]);
+        expect(res.code, flag[0]).to.equal(1);
+        expect(res.stderr).to.include("--raw only applies to the full DOM");
+      }
+    });
+
+    it("rejects conflicting screenshot output flags", () => {
+      const base = ["screenshot", TRACE, "--step", "2", "--index", "1"];
+      const cases = [
+        [["--base64", "--binary"], "mutually exclusive"],
+        [["--binary", "--format", "json"], "can't be JSON"],
+        [["--base64", "--output", "x"], "--output saves a file"],
+      ];
+      for (const [flags, message] of cases) {
+        const res = cli([...base, ...flags]);
+        expect(res.code, flags.join(" ")).to.equal(1);
+        expect(res.stderr).to.include(message);
+      }
+    });
+
     it("prints a single Error: prefix", () => {
       const res = cli(["screenshot", TRACE, "--step", "1"]);
       expect(res.stderr).to.match(/^Error: Must specify/);
@@ -250,5 +297,73 @@ describe("Trace limits", () => {
     expect(Trace.getLimits().maxEntries).to.equal(
       Trace.DEFAULT_LIMITS.maxEntries,
     );
+  });
+});
+
+describe("flag combinations", () => {
+  const LOGIN = path.join(__dirname, "fixtures", "local-login.zip");
+
+  it("dom --interactive --selector lists interactive matches", () => {
+    const out = JSON.parse(
+      cli([
+        "dom",
+        LOGIN,
+        "--step",
+        "8",
+        "--interactive",
+        "--selector",
+        "form *",
+        "--format",
+        "json",
+      ]).stdout.toString(),
+    );
+    expect(out.elements.map((e) => e.attrs.id)).to.deep.equal([
+      "email",
+      "password",
+      "remember",
+      "submit",
+    ]);
+  });
+
+  it("screenshot --index --format json describes the saved file", () => {
+    const dir = fs.mkdtempSync(path.join(ROOT, ".tmp-shot-"));
+    try {
+      const res = spawnSync(
+        process.execPath,
+        [CLI, "screenshot", TRACE, "--step", "2", "--index", "1"].concat([
+          "--format",
+          "json",
+        ]),
+        { cwd: dir, encoding: "utf8" },
+      );
+      expect(res.status).to.equal(0);
+      const out = JSON.parse(res.stdout);
+      expect(out).to.include({ step: 2, index: 1 });
+      expect(out.path).to.equal(
+        path.join(fs.realpathSync(dir), "step-2-screenshot-1.jpeg"),
+      );
+      expect(fs.existsSync(out.path)).to.equal(true);
+      expect(out.width).to.be.a("number");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("screenshot --base64 --format json includes the data URI", () => {
+    const res = cli([
+      "screenshot",
+      TRACE,
+      "--step",
+      "2",
+      "--index",
+      "1",
+      "--base64",
+      "--format",
+      "json",
+    ]);
+    expect(res.code).to.equal(0);
+    const out = JSON.parse(res.stdout.toString());
+    expect(out.data_uri).to.match(/^data:image\/jpeg;base64,/);
+    expect(out).to.not.have.property("path");
   });
 });

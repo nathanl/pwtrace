@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-const { Command } = require("commander");
+const { Command, Option } = require("commander");
 const showCommand = require("../lib/commands/show");
 const summaryCommand = require("../lib/commands/summary");
 const stepCommand = require("../lib/commands/step");
@@ -25,6 +25,15 @@ function run(action) {
         err instanceof CliError ? err.exitCode : EXIT_CODES.USAGE;
     }
   };
+}
+
+// --format with its valid values; anything else exits 1. "table" is an
+// alias for "text" on the commands whose text output is a table.
+function formatOption({ table = false } = {}) {
+  const choices = table ? ["table", "text", "json"] : ["text", "json"];
+  return new Option("--format <format>", "Output format")
+    .choices(choices)
+    .default(table ? "table" : "text");
 }
 
 const program = new Command();
@@ -85,7 +94,7 @@ program
 program
   .command("show <tracefile>", { isDefault: true })
   .description("Show trace overview with action table highlighting failures")
-  .option("--format <format>", "Output format: table, json", "table")
+  .addOption(formatOption({ table: true }))
   .addHelpText(
     "after",
     `
@@ -120,7 +129,7 @@ program
 program
   .command("summary <tracefile>")
   .description("Quick stats overview (duration, actions, console, screenshots)")
-  .option("--format <format>", "Output format: text, json", "text")
+  .addOption(formatOption())
   .addHelpText(
     "after",
     `
@@ -146,7 +155,7 @@ program
   .description(
     "Deep dive into a specific step (status, selector, error, console)",
   )
-  .option("--format <format>", "Output format: text, json", "text")
+  .addOption(formatOption())
   .addHelpText(
     "after",
     `
@@ -197,7 +206,7 @@ program
     "--step <number>",
     "Show messages logged during a step (until the next step starts)",
   )
-  .option("--format <format>", "Output format: text, json", "text")
+  .addOption(formatOption())
   .addHelpText(
     "after",
     `
@@ -240,7 +249,7 @@ program
     'Find elements by CSS selector (also :contains("text"))',
   )
   .option("--raw", "Show full DOM without simplification")
-  .option("--format <format>", "Output format: text, json", "text")
+  .addOption(formatOption())
   .addHelpText(
     "after",
     `
@@ -260,6 +269,7 @@ program
    pwtrace dom trace.zip --step 4 --selector button
    pwtrace dom trace.zip --step 4 --selector "#submit-btn"
    pwtrace dom trace.zip --step 4 --selector 'form button:contains("Sign in")'
+   pwtrace dom trace.zip --step 4 --interactive --selector "#login *"
    pwtrace dom trace.zip --step 4 --raw
  
  OUTPUT:
@@ -286,6 +296,8 @@ program
      <!-- ← target --> ("target": true in --selector/--interactive JSON)
    - Simplified output leaves out whitespace-only text, Playwright's
      injected <base> and empty event handlers (onclick etc.)
+   - --interactive with --selector lists interactive elements that match
+   - --raw only applies to the full DOM (not --interactive or --selector)
 `,
   )
   .action(run(domCommand));
@@ -296,7 +308,7 @@ program
   .requiredOption("--step <number>", "Step number (required)")
   .option("--list", "List available screenshots with timing info")
   .option("--index <number>", "Extract specific screenshot by index")
-  .option("--format <format>", "Output format for --list: text, json", "text")
+  .addOption(formatOption())
   .option("--output <dir>", "Output directory (default: current directory)")
   .option("--base64", "Output base64-encoded image data instead of saving file")
   .option("--binary", "Output raw binary image data to stdout (for piping)")
@@ -326,13 +338,17 @@ program
    
    # Extract as binary (for piping)
    pwtrace screenshot trace.zip --step 2 --index 2 --binary > output.jpg
+
+   # Extract and describe the file (path, size, dimensions) as JSON
+   pwtrace screenshot trace.zip --step 2 --index 2 --format json
  
  OUTPUT FILES:
    --step 2 --index 5  saves as: step-2-screenshot-5.jpeg
  
  NOTES:
    - Must specify either --list or --index (not both)
-   - --base64 and --binary only work with --index
+   - --base64 and --binary only work with --index, and not together
+   - --binary can't be used with --output or --format json
    - Use --list first to see available screenshots and their timing
    - With several tabs, only the step's tab is listed; add --all-pages
      to see all (use the same flag with --index)
@@ -351,7 +367,7 @@ program
     "--step <number>",
     "Show only requests made during a step (until the next step starts)",
   )
-  .option("--format <format>", "Output format: table, json", "table")
+  .addOption(formatOption({ table: true }))
   .addHelpText(
     "after",
     `

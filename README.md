@@ -271,8 +271,8 @@ URL: https://github.com/
 - `--action` - Show DOM during the action (matches Playwright GUI "Action" tab)
 - `--after` - Show DOM after the action completes
 - `--interactive` - Show only interactive elements (buttons, inputs, links, etc.)
-- `--selector <selector>` - Find elements by CSS selector, e.g. `button`, `#submit`, `form > input[type=email]`, `a[href*=login]`. Also supports `:contains("text")` to match by text
-- `--raw` - Show full DOM without simplification
+- `--selector <selector>` - Find elements by CSS selector (with `--interactive`, only the interactive elements that match), e.g. `button`, `#submit`, `form > input[type=email]`, `a[href*=login]`. Also supports `:contains("text")` to match by text
+- `--raw` - Show full DOM without simplification (not with `--interactive` or `--selector`)
 - `--format <format>` - Output format: `text`, `json` (default: `text`)
 
 **Note:** The `--action` and `--after` flags are mutually exclusive. Playwright stores many snapshots as references to parts of earlier snapshots; these are resolved into the full DOM. When a step has no snapshot for the requested phase, the tool falls back to another phase of the same step (or the nearest snapshot in time) and displays a note. "Interactive" includes buttons, inputs (except `type="hidden"`), selects, textareas, links with `href`, and elements with common clickable ARIA roles (button, link, checkbox, tab, menuitem, etc.).
@@ -322,9 +322,9 @@ pwtrace screenshot trace.zip --step 4 --list --format json
 - `--index <number>` - Extract specific screenshot by index (mutually exclusive with `--list`)
 - `--output <dir>` - Output directory for extracted screenshots (default: current directory)
 - `--base64` - Output base64-encoded data URI instead of saving file
-- `--binary` - Output raw JPEG bytes to stdout (for piping, e.g. `> step4.jpg`)
+- `--binary` - Output raw JPEG bytes to stdout (for piping, e.g. `> step4.jpg`). Can't be combined with `--base64`, `--output` or `--format json`
 - `--all-pages` - In traces with several tabs, include screenshots from all tabs. By default only the step's own tab is listed, and `--index` numbers refer to that list
-- `--format <format>` - Format for `--list` mode: `text`, `json` (default: `text`)
+- `--format <format>` - Output format: `text`, `json` (default: `text`). With `--index`, JSON describes the extracted screenshot: `step`, `index`, `path` (or `data_uri` with `--base64`), `size_kb`, `width` and `height`
 
 **Why this approach?**
 
@@ -401,11 +401,11 @@ GET http://localhost:1/ → ✗ net::ERR_CONNECTION_REFUSED (3ms; at 1.61s, step
 
 - `--failed` - Show only failed requests: HTTP status >= 400, or no response at all (connection refused, DNS failure, aborted). Shows text response bodies; in JSON output as `response_body`
 - `--step <number>` - Show only requests made during a step
-- `--format <format>` - Output format: `table`, `json` (default: `table`)
+- `--format <format>` - Output format: `table` (or `text`), `json` (default: `table`)
 
 ## JSON Output
 
-All commands (except `screenshot`) support `--format json` for structured output. This is useful for:
+Every command supports `--format json` for structured output (`screenshot` with `--list`, or with `--index` to describe the extracted file; not with `--binary`). An unknown `--format` value exits with code 1 and lists the valid ones. `show` and `network` accept `table` or `text` for their table output; the others use `text`. JSON is useful for:
 
 - Piping to other tools (e.g., `jq`)
 - Programmatic processing

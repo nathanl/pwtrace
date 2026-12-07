@@ -24,10 +24,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `dom` shows iframe contents inside their `<iframe>` elements, and `--selector`/`--interactive` search them
 - `dom` shows live form state (typed values, checked boxes, selected options) instead of the original HTML attributes
 - `dom` marks the element the step acted on: `<!-- ← target -->` in the tree, "(target of this step)" in `--selector`/`--interactive` listings, `"target": true` in their JSON
+- `screenshot --index --format json` prints the extracted screenshot's path (or data URI with `--base64`), size and dimensions
+- `dom --interactive --selector <sel>` lists the interactive elements that match the selector
+- `show` and `network` accept `--format text` as well as `table`
 - `console --level debug` shows `console.debug` messages. The default level (`info`) hides them, and now says how many it hid
 
 ### Fixed
 
+- Unknown `--format` values (e.g. `--format xml`) were silently treated as text; they now exit 1 and list the valid values
+- Conflicting flags that were silently ignored now exit 1 with an error: `dom --raw` with `--interactive` or `--selector`, and `screenshot --base64 --binary`, `--binary --format json` and `--output` with `--base64`/`--binary`
 - `dom` output no longer has runs of blank lines (whitespace-only text), Playwright's injected `<base>` element, or empty `on*` attributes; text is indented with its element. `--raw` keeps them. Short text is shown even at the depth limit (`<a href="/help">Help</a>` instead of `<a href="/help">...</a>`)
 - `step` collapses Playwright's repeated retry blocks in the call log (`retrying click action (×5)`), so a timed-out click's log fits in a few lines; JSON keeps every line
 - `console` silently dropped `console.debug` messages at every level, so `summary` counted messages that `console` never showed. Failed `console.assert` calls now count as errors in both
