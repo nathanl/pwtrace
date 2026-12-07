@@ -236,6 +236,38 @@ describe("CLI limit flags", () => {
       }).code,
     ).to.equal(2);
   });
+
+  it("rejects invalid limit environment variables with exit 1", () => {
+    const vars = [
+      "PWTRACE_MAX_ENTRIES",
+      "PWTRACE_MAX_ENTRY_SIZE",
+      "PWTRACE_MAX_TOTAL_UNCOMPRESSED",
+    ];
+    for (const name of vars) {
+      for (const value of ["abc", "0", "10abc", "-5"]) {
+        const res = cli(["summary", TRACE], { [name]: value });
+        expect(res.code, `${name}=${value}`).to.equal(1);
+        expect(res.stderr).to.equal(
+          `Error: ${name} must be a positive integer\n`,
+        );
+      }
+    }
+  });
+
+  it("treats an empty limit environment variable as unset", () => {
+    for (const value of ["", " "]) {
+      expect(
+        cli(["summary", TRACE], { PWTRACE_MAX_ENTRIES: value }).code,
+      ).to.equal(0);
+    }
+  });
+
+  it("ignores an invalid environment variable when the flag is given", () => {
+    const res = cli(["--max-entries", "100000", "summary", TRACE], {
+      PWTRACE_MAX_ENTRIES: "abc",
+    });
+    expect(res.code).to.equal(0);
+  });
 });
 
 describe("screenshot stdout", () => {

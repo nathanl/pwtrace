@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `PWTRACE_MAX_ENTRIES`, `PWTRACE_MAX_ENTRY_SIZE` and `PWTRACE_MAX_TOTAL_UNCOMPRESSED` are validated like the matching flags: invalid values (`abc`, `0`, `10abc`) exit 1 with an error naming the variable. Previously `abc` was ignored, `0` made every trace fail, and `10abc` was read as 10
 - `screenshot --output` outside the current directory (e.g. `/tmp/shots` or `../shots`) silently saved to a new temp directory instead; it now saves where asked. Directories that can't be created or written to exit 1 with an error. `screenshot` no longer leaves an empty `pwtrace-*` directory in the system temp folder on every run
 - Unknown `--format` values (e.g. `--format xml`) were silently treated as text; they now exit 1 and list the valid values
 - Conflicting flags that were silently ignored now exit 1 with an error: `dom --raw` with `--interactive` or `--selector`, and `screenshot --base64 --binary`, `--binary --format json` and `--output` with `--base64`/`--binary`

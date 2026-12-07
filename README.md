@@ -504,6 +504,8 @@ These defaults can be tuned via environment variables or [CLI flags](#cli-overri
 - `PWTRACE_MAX_ENTRY_SIZE` – maximum uncompressed size per entry in bytes (default: `10485760` i.e., 10 MB)
 - `PWTRACE_MAX_TOTAL_UNCOMPRESSED` – maximum total uncompressed size across all entries in bytes (default: `524288000` i.e., 500 MB)
 
+Like the flags, these must be positive integers; anything else (e.g. `abc`, `0`, `10abc`) exits with code 1 and an error naming the variable. An empty value counts as unset. A flag given on the command line overrides the variable, even an invalid one.
+
 ## Development
 
 ```bash
