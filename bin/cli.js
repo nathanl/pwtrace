@@ -113,7 +113,8 @@ program
    pwtrace show trace.zip --format json
  
  OUTPUT:
-   Duration: 2.3s | Actions: 4 | Result: FAILED
+   Duration: 2.3s | Actions: 4
+   Result: FAILED at step 4: Timeout 5000ms exceeded.
    
     # | Status | Action | Target          | Duration | Source | Error
    ─────────────────────────────────────────────────────────────────────────────────────
@@ -143,6 +144,10 @@ program
      other traces, the run FAILED if its last action did. Other failed
      actions are "(recovered)": the test carried on. A test step is ✗
      when the failure was inside it ("step N failed")
+   - The Result line says which step failed and why; recovered errors
+     are listed under it, grouped by message, with a note for common
+     kinds (a navigation race: usually harmless; an invalid selector:
+     probably a test bug)
    - A bare "Expect failed" is replaced by what was expected, e.g.
      Expected #status to have text "Welcome", received "Not found"
 `,
@@ -164,7 +169,9 @@ program
    Trace Summary
    ────────────────────────────────────────
    Duration:     1.3s
-   Result:       PASSED
+   Result:       FAILED at step 25: Timeout 5000ms exceeded.
+   Recovered:    1× evaluateExpression: Execution context was destroyed
+                 (navigation; usually harmless) — step 7
    Actions:      25 (1 goto, 2 fill, 8 click, 12 expect)
    Console:      13 messages (1 errors, 0 warnings, 12 logs, 0 other)
    Page errors:  1 uncaught (see: pwtrace console <trace> --level error)

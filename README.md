@@ -66,7 +66,8 @@ pwtrace trace.zip
 Output:
 
 ```
-Duration: 2.3s | Actions: 4 | Result: FAILED
+Duration: 2.3s | Actions: 4
+Result: FAILED at step 4: Timeout 5000ms exceeded.
 
  # | Status | Action | Target          | Duration | Source | Error
 ─────────────────────────────────────────────────────────────────────────────────────
@@ -83,7 +84,17 @@ A failed action doesn't always mean a failed test: tests often catch an error an
 - **Playwright Test traces** record why the test failed, and pwtrace uses that: the test FAILED if the runner recorded an error.
 - **Other traces** don't, so the run FAILED if its last action (other than a test step) failed.
 
-Any other failed action is a **recovered error**: still ✗, with "(recovered)" before its error, and counted in the result, e.g. `Result: PASSED (2 recovered errors)`. They can still point at a real bug, such as a typo in a selector the test swallowed. A test step (group) is ✗ when a failure that failed the test happened inside it, and its Error says which step, e.g. `step 27 failed`. In JSON, `failed_step` is the step that failed the test, `recovered_errors` lists the others, and each action has `recovered` and (for groups) `failed_step`.
+The result line says which step failed the test and the first line of its error, e.g. `Result: FAILED at step 27: Expected #status to be visible (timed out after 5000ms)`, so you don't need the table's (cut) Error column to see why.
+
+Any other failed action is a **recovered error**: still ✗, with "(recovered)" before its error, and counted in the result, e.g. `Result: PASSED (2 recovered errors)`. `show` and `summary` list them under the result, grouped by action and message:
+
+```
+Recovered errors:
+  12× evaluateExpression: Execution context was destroyed (navigation; usually harmless) — steps 232, 255–256
+   1× hover: Unexpected token "" while parsing css selector "[data-x=foo" (invalid selector: probably a test bug, as it can never match) — step 44
+```
+
+They can still point at a real bug, such as a typo in a selector the test swallowed: an invalid selector can never match, so the step silently did nothing. A test step (group) is ✗ when a failure that failed the test happened inside it, and its Error says which step, e.g. `step 27 failed`. In JSON, `failed_step` is the step that failed the test, `recovered_errors` lists the others (with a `note` for the kinds above), and each action has `recovered` and (for groups) `failed_step`.
 
 #### Test Step Support
 
@@ -105,7 +116,8 @@ A failed assertion shows the runner's full error message (expected and received 
 The "Source" column shows the file and line in your test code that made each call (e.g., `login.spec.ts:42`). It comes from the trace's `trace.stacks` file, which Playwright writes when tracing with `sources: true` (the Playwright test runner does this by default). For traces without it, pwtrace falls back to the source location of the enclosing test step, if recorded, and marks it: `login.spec.ts:10 (group)` (`source_from_group` in JSON). Some clients record only the test step's line, so every call in it shows that line. Otherwise it shows "—".
 
 ```
-Duration: 1.2s | Actions: 10 | Result: FAILED
+Duration: 1.2s | Actions: 10
+Result: FAILED at step 10: Timeout 1000ms exceeded.
 
  #  | Status | Action              | Target                              | Duration | Source            | Error
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -182,7 +194,8 @@ Output:
 Trace Summary
 ────────────────────────────────────────
 Duration:     1.3s
-Result:       PASSED
+Result:       PASSED (2 recovered errors)
+Recovered:    2× evaluateExpression: Execution context was destroyed (navigation; usually harmless) — steps 7, 15
 Actions:      25 (1 goto, 2 fill, 8 click, 12 expect)
 Console:      13 messages (1 errors, 0 warnings, 12 logs, 0 other)
 Page errors:  1 uncaught (see: pwtrace console <trace> --level error)

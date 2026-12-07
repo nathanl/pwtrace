@@ -332,15 +332,20 @@ describe("Edge cases", () => {
           step: 1,
           method: "evaluateExpression",
           error: "Execution context was destroyed",
+          note: "navigation; usually harmless",
         },
       ]);
       expect(show.actions[0]).to.include({ status: "failed", recovered: true });
 
       const text = cli("show", file).stdout;
-      expect(text).to.include("Result: PASSED (1 recovered error)");
+      expect(text).to.include(
+        "Result: PASSED (1 recovered error)\nRecovered errors:\n" +
+          "  1× evaluateExpression: Execution context was destroyed (navigation; usually harmless) — step 1\n",
+      );
       expect(text).to.include("(recovered) Execution context was destroyed");
       expect(cli("summary", file).stdout).to.include(
-        "Result:       PASSED (1 recovered error)\n",
+        "Result:       PASSED (1 recovered error)\n" +
+          "Recovered:    1× evaluateExpression: Execution context was destroyed (navigation; usually harmless) — step 1\n",
       );
       expect(cli("step", file, "1").stdout).to.include(
         "Status:   FAILED (recovered: the test carried on)",
@@ -367,14 +372,41 @@ describe("Edge cases", () => {
       });
 
       const text = cli("show", file).stdout;
-      expect(text).to.include("Result: FAILED (1 recovered error)");
+      expect(text).to.include(
+        "Result: FAILED (1 recovered error) at step 4: Expected the page\n",
+      );
       expect(text).to.match(/^ 3 \| ✗ .*\| step 4 failed *$/m);
       expect(cli("summary", file).stdout).to.include(
-        "Result:       FAILED (1 recovered error) at step 4\n",
+        "Result:       FAILED (1 recovered error) at step 4: Expected the page\n",
       );
       expect(cli("step", file, "3").stdout).to.include(
         "Status:   FAILED (step 4 failed)",
       );
+    });
+
+    it("lists recovered errors grouped by message, flagging bad selectors", () => {
+      const destroyed = "Execution context was destroyed";
+      const badSelector =
+        'Unexpected token "" while parsing css selector "[data-x=foo"';
+      const file = makeTrace("recovered-groups", [
+        ...failed("c@1", 10, 20, "evaluateExpression", destroyed),
+        ...failed("c@2", 30, 40, "hover", badSelector),
+        ...failed("c@3", 50, 60, "evaluateExpression", destroyed),
+        ...failed("c@4", 70, 80, "evaluateExpression", destroyed),
+        ...click("c@5", 90, 100),
+      ]);
+      const lines = [
+        "3× evaluateExpression: Execution context was destroyed (navigation; usually harmless) — steps 1, 3–4",
+        `1× hover: ${badSelector} (invalid selector: probably a test bug, as it can never match) — step 2`,
+      ];
+      expect(cli("show", file).stdout).to.include(
+        `Recovered errors:\n  ${lines[0]}\n  ${lines[1]}\n`,
+      );
+      expect(cli("summary", file).stdout).to.include(
+        `Recovered:    ${lines[0]}\n              ${lines[1]}\n`,
+      );
+      const json = JSON.parse(cli("show", file, "--format", "json").stdout);
+      expect(json.recovered_errors[1].note).to.match(/invalid selector/);
     });
 
     it("a group's earlier failed child doesn't fail the group", () => {
