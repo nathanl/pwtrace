@@ -134,6 +134,8 @@ program
      other traces, the run FAILED if its last action did. Other failed
      actions are "(recovered)": the test carried on. A test step is ✗
      when the failure was inside it ("step N failed")
+   - A bare "Expect failed" is replaced by what was expected, e.g.
+     Expected #status to have text "Welcome", received "Not found"
 `,
   )
   .action(run(showCommand));

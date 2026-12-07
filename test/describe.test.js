@@ -183,6 +183,52 @@ describe("show/step targets", () => {
   });
 });
 
+describe("describeExpectFailure()", () => {
+  const { describeExpectFailure } = require("../lib/describe");
+  const expectCall = (params, log = []) => ({ method: "expect", params, log });
+
+  it("describes the matcher, expected value and timeout", () => {
+    expect(
+      describeExpectFailure(
+        expectCall({
+          selector: 'internal:label="Email"i',
+          expression: "to.have.value",
+          expectedText: [{ string: "a@b.c" }],
+          isNot: false,
+          timeout: 5000,
+        }),
+      ),
+    ).to.equal(
+      "Expected getByLabel('Email') to have value \"a@b.c\" (timed out after 5000ms)",
+    );
+  });
+
+  it("handles not, regexes, counts and the last value received", () => {
+    expect(
+      describeExpectFailure(
+        expectCall(
+          {
+            selector: "#msg",
+            expression: "to.have.text",
+            expectedText: [{ regexSource: "^Saved", regexFlags: "i" }],
+            isNot: true,
+          },
+          ['  unexpected value "a"', '  unexpected value "Saved!"'],
+        ),
+      ),
+    ).to.equal('Expected #msg not to have text /^Saved/i, received "Saved!"');
+    expect(
+      describeExpectFailure(
+        expectCall({
+          selector: "li",
+          expression: "to.have.count",
+          expectedNumber: 3,
+        }),
+      ),
+    ).to.equal("Expected li to have count 3");
+  });
+});
+
 describe("collapseCallLog()", () => {
   const { collapseCallLog } = require("../lib/describe");
   const retry = (wait) => [

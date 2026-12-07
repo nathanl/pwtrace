@@ -100,7 +100,7 @@ The Playwright Test runner's trace zips hold a trace per browser context (`0-tra
 - Assertions, including those with no browser call (e.g. `expect(total).toBe(3)`)
 - Anything else of the runner's that failed. Fixtures, browser launch and attachments are otherwise left out
 
-A failed assertion shows the runner's full error message (expected and received values, call log): its first line in `show`, all of it in `step` and in JSON. A test can also fail outside any step (e.g. an error thrown in the test body, or a test timeout): the result is then FAILED, and `show` and `summary` print the error, which JSON lists in `errors_outside_steps`.
+A failed assertion shows the runner's full error message (expected and received values, call log): its first line in `show`, all of it in `step` and in JSON. Traces without the runner's record (from `context.tracing` or other clients) only say "Expect failed"; pwtrace describes the assertion from the call instead, e.g. `Expected #status to have text "Welcome", received "Not found" (timed out after 500ms)`, and `step --format json` keeps the recorded message as `error_raw`. A test can also fail outside any step (e.g. an error thrown in the test body, or a test timeout): the result is then FAILED, and `show` and `summary` print the error, which JSON lists in `errors_outside_steps`.
 
 The "Source" column shows the file and line in your test code that made each call (e.g., `login.spec.ts:42`). It comes from the trace's `trace.stacks` file, which Playwright writes when tracing with `sources: true` (the Playwright test runner does this by default). For traces without it, pwtrace falls back to the source location of the enclosing test step, if recorded. Otherwise it shows "(Not captured)".
 

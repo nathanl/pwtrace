@@ -132,6 +132,28 @@ describe("Playwright Test traces", () => {
     });
   });
 
+  it("without test.trace, describes a failed expect from the call", () => {
+    // The browser's own record says only "Expect failed"
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pwtrace-runner-"));
+    try {
+      const zip = new AdmZip(RUNNER);
+      zip.deleteFile("test.trace");
+      const file = path.join(dir, "browser-only.zip");
+      zip.writeZip(file);
+      const step = json("step", file, "5");
+      expect(step.method).to.equal("expect");
+      expect(step.error).to.equal(
+        'Expected #status to have text "Welcome", received "Not found" (timed out after 500ms)',
+      );
+      expect(step.error_raw).to.equal("Expect failed");
+      expect(cli("show", file).stdout).to.include(
+        'Expected #status to have text "Welcome"',
+      );
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("puts browser times on the runner's clock", () => {
     // A browser whose monotonic clock started 10s later than the runner's
     // (e.g. one in another process) gives the same steps, requests and
