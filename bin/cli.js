@@ -418,6 +418,10 @@ program
     "Show URLs in full (query strings and data: URLs are cut after 40 characters)",
   )
   .option(
+    "--no-group",
+    "With --failed, list every failed request (repeats are grouped by default)",
+  )
+  .option(
     "--step <number>",
     "Show only requests made during a step (until the next step starts)",
   )
@@ -442,8 +446,10 @@ program
  Step is the step running when the request started. Query strings (often
  long signed tokens) are cut after 40 characters: --full-urls shows them.
 
- --failed lists repeats together, e.g.
-   20× GET https://cdn.example.com/a.png?X-Amz-Algorithm=… → ✗ net::ERR_ABORTED
+ --failed lists repeats together: the same method, result and URL, but
+ for IDs in its path (UUIDs, numbers, random tokens) and its query, e.g.
+   20× GET https://cdn.example.com/uploads/*.jpg?… → ✗ net::ERR_ABORTED
+ --full-urls groups only identical URLs; --no-group lists every request.
  net::ERR_ABORTED means the browser cancelled the request (the page
  navigated or closed), which is rarely the cause of a failure.
  

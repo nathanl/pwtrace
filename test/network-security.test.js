@@ -52,3 +52,29 @@ describe("Network redaction", () => {
     });
   });
 });
+
+describe("urlPattern", () => {
+  const { urlPattern } = require("../lib/network");
+  it("replaces IDs in the path with * and the query with ?…", () => {
+    expect(
+      urlPattern(
+        "https://s.test/b/12345678-1234-1234-1234-123456789abc.jpg?sig=1",
+      ),
+    ).to.equal("https://s.test/b/*.jpg?…");
+    expect(urlPattern("https://api.test/users/42/orders")).to.equal(
+      "https://api.test/users/*/orders",
+    );
+    expect(urlPattern("https://api.test/f/0123456789abcdef0123")).to.equal(
+      "https://api.test/f/*",
+    );
+    expect(urlPattern("https://api.test/f/photo-v2.png")).to.equal(
+      "https://api.test/f/photo-v2.png",
+    );
+  });
+  it("leaves other URLs as shortUrl would", () => {
+    expect(urlPattern("data:image/png;base64,AAAA")).to.equal(
+      "data:image/png;base64,AAAA",
+    );
+    expect(urlPattern("not a url")).to.equal("not a url");
+  });
+});

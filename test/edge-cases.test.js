@@ -609,6 +609,44 @@ describe("Edge cases", () => {
     });
   });
 
+  describe("network --failed with a different file per request", () => {
+    const uuid = (n) =>
+      `${String(n).repeat(8)}-aaaa-bbbb-cccc-${"d".repeat(12)}`;
+    const upload = (n) =>
+      `https://storage.test/bucket/uploads/${uuid(n)}.jpg?X-Amz-Signature=${n}`;
+    let file;
+    before(() => {
+      const requests = [1, 2, 3].map((n) => ({
+        type: "resource-snapshot",
+        snapshot: {
+          _monotonicTime: 10 + n * 10,
+          request: { method: "GET", url: upload(n), headers: [] },
+          response: {
+            status: -1,
+            headers: [],
+            _failureText: "net::ERR_ABORTED",
+          },
+          time: n,
+        },
+      }));
+      file = makeTrace("uploads", click("c@1", 5, 100), {
+        "trace.network": requests.map((r) => JSON.stringify(r)).join("\n"),
+      });
+    });
+
+    it("groups requests whose paths differ only by IDs", () => {
+      expect(cli("network", file, "--failed").stdout).to.include(
+        "\n3× GET https://storage.test/bucket/uploads/*.jpg?… → ✗ net::ERR_ABORTED (1ms–3ms; first at 0.02s, step 1)\n",
+      );
+    });
+
+    it("--no-group lists each request", () => {
+      const text = cli("network", file, "--failed", "--no-group").stdout;
+      expect(text).not.to.include("×");
+      expect(text).to.include(`GET ${upload(2)} → ✗ net::ERR_ABORTED`);
+    });
+  });
+
   describe("network data", () => {
     it("network --format json prints [] when the trace has no network data", () => {
       const file = makeTrace("no-network", click("c@1", 10, 100));
