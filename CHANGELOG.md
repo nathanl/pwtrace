@@ -71,6 +71,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Times in text output (`console`, `network`, `screenshot --list`) count from the start of the trace. They used Playwright's clock, which starts with the browser, so in a browser reused across tests the first request could show as minutes in. JSON keeps Playwright's clock and adds `trace_start_ms` to `show` and `summary` (and `screenshot --list`) to subtract
+
 - **BREAKING**: Requires Node.js 22.12 or later (Node 18 and 20 are end-of-life)
 - New runtime dependencies: `css-select` and `domhandler` (for `dom --selector`)
 - Updated dependencies: commander 15, adm-zip 0.6; dev: Playwright 1.65, mocha 12, chai 6.3, prettier 3.10

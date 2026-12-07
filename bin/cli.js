@@ -234,8 +234,9 @@ program
    [warning] 1.44s  GPU stall due to ReadPixels
    [error]   2.00s  Cannot read property 'id' of undefined
  
- Uncaught page errors (exceptions, unhandled rejections) are included as
- errors whose text starts with "Uncaught".
+ Times are seconds since the trace started. Uncaught page errors
+ (exceptions, unhandled rejections) are included as errors whose text
+ starts with "Uncaught".
 
  LEVELS:
    error    - Errors and failed console.assert calls
@@ -339,6 +340,8 @@ program
  WORKFLOW:
    1. List available screenshots for a step
    2. Choose which screenshot to extract by index
+
+ Times in the list are ms since the trace started.
  
  EXAMPLES:
    # List available screenshots for step 2
@@ -401,6 +404,7 @@ program
     1.47s | 4    | GET    | https://example.com/app.css   | 200    | 17ms
     1.61s | 8    | POST   | https://example.com/api/login | 401 ✗  | 238ms
 
+ Time is when the request started, in seconds since the trace started.
  Step is the step running when the request started.
  
  USE CASES:

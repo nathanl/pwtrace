@@ -213,7 +213,7 @@ Output:
 [error]   2.00s  Uncaught TypeError: Cannot read properties of undefined (reading 'id')
 ```
 
-Uncaught page errors (exceptions and unhandled promise rejections) are included as `error` messages starting with `Uncaught`. In JSON output they have `"kind": "pageerror"`.
+The time is when the message was logged, in seconds since the trace started. Uncaught page errors (exceptions and unhandled promise rejections) are included as `error` messages starting with `Uncaught`. In JSON output they have `"kind": "pageerror"`.
 
 **Options:**
 
@@ -355,7 +355,7 @@ Screenshots are captured asynchronously and may not align perfectly with action 
 Each screenshot shows:
 
 - **Index** - Use this with `--index` to extract
-- **Timestamp** - When the screenshot was captured, in ms since the trace started (same clock as step start/end)
+- **Timestamp** - When the screenshot was captured, in ms since the trace started (as are the step's Start and End)
 - **Relative timing** - Time before/after step start and end
 - **Position** - Whether it was captured before, during or after the step
 - **Size and dimensions** - File size and image dimensions
@@ -432,6 +432,8 @@ Every command supports `--format json` for structured output (`screenshot` with 
 - Piping to other tools (e.g., `jq`)
 - Programmatic processing
 - Integration with CI/CD systems
+
+Text output shows times since the trace started. JSON times (`start_time`, `time_ms`, `timestamp`, ...) are Playwright's own clock, which starts when the browser (or test runner) does: in a browser reused across tests, the first action can be minutes in. `show` and `summary` JSON give the trace's start on that clock as `trace_start_ms`; subtract it to get the times text output shows.
 
 Examples:
 

@@ -27,11 +27,11 @@ describe("Edge cases", () => {
   after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
   // Zip with the given trace.trace events and extra files
-  function makeTrace(name, events, files = {}) {
+  function makeTrace(name, events, files = {}, monotonicTime = 0) {
     const file = path.join(tmpDir, `${name}.zip`);
     const zip = new AdmZip();
     const all = [
-      { version: 10, type: "context-options", wallTime: 0, monotonicTime: 0 },
+      { version: 10, type: "context-options", wallTime: 0, monotonicTime },
       ...events,
     ];
     zip.addFile(
@@ -340,6 +340,55 @@ describe("Edge cases", () => {
         "failed",
         "passed",
       ]);
+    });
+  });
+
+  describe("times from the start of the trace", () => {
+    // A browser reused across tests: its clock started long before this trace
+    const START = 500000;
+    let file;
+    before(() => {
+      const request = {
+        type: "resource-snapshot",
+        snapshot: {
+          _monotonicTime: START + 50,
+          request: { method: "GET", url: "http://x.test/a", headers: [] },
+          response: { status: 500, headers: [] },
+          time: 5,
+        },
+      };
+      file = makeTrace(
+        "late-clock",
+        [
+          ...click("c@1", START + 10, START + 1000),
+          {
+            type: "console",
+            messageType: "error",
+            text: "boom",
+            time: START + 120,
+          },
+        ],
+        { "trace.network": JSON.stringify(request) },
+        START,
+      );
+    });
+
+    it("console and network text show times since the trace began", () => {
+      expect(cli("console", file).stdout).to.include("[error  ] 0.12s  boom");
+      const network = cli("network", file, "--failed").stdout;
+      expect(network).to.include("at 0.05s");
+      expect(network).not.to.include("500.05s");
+    });
+
+    it("JSON keeps trace times and gives the trace start", () => {
+      const show = JSON.parse(cli("show", file, "--format", "json").stdout);
+      expect(show.trace_start_ms).to.equal(START);
+      const summary = JSON.parse(
+        cli("summary", file, "--format", "json").stdout,
+      );
+      expect(summary.trace_start_ms).to.equal(START);
+      const [msg] = JSON.parse(cli("console", file, "--format", "json").stdout);
+      expect(msg.time_ms).to.equal(START + 120);
     });
   });
 
