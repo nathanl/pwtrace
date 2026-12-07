@@ -381,6 +381,49 @@ describe("Multi-tab traces", () => {
     expect(out.screenshot).to.include(tab1);
   });
 
+  it("screenshot --list shows the step's window unless --all", () => {
+    const around = json("screenshot", V10_TRACE, "--step", "8", "--list");
+    const all = json("screenshot", V10_TRACE, "--step", "8", "--list", "--all");
+    expect(around.time_filtered).to.equal(true);
+    expect(all.time_filtered).to.equal(false);
+    expect(around.total).to.equal(all.screenshots.length);
+    // One before, those during, one after; indexes from the full list
+    const positions = around.screenshots.map((s) => s.position);
+    expect(positions[0]).to.equal("before");
+    expect(positions.at(-1)).to.equal("after");
+    expect(positions.filter((p) => p !== "during")).to.have.length(2);
+    for (const s of around.screenshots) {
+      expect(all.screenshots[s.index - 1]).to.deep.equal(s);
+    }
+    const text = spawnSync(
+      process.execPath,
+      ["bin/cli.js", "screenshot", V10_TRACE, "--step", "8", "--list"],
+      { cwd: ROOT, encoding: "utf8" },
+    ).stdout;
+    expect(text).to.include(
+      `Screenshots around this step (${around.screenshots.length} of ${all.screenshots.length}; --all lists every one):`,
+    );
+  });
+
+  it("--all needs --list", () => {
+    const res = spawnSync(
+      process.execPath,
+      [
+        "bin/cli.js",
+        "screenshot",
+        V10_TRACE,
+        "--step",
+        "8",
+        "--index",
+        "1",
+        "--all",
+      ],
+      { cwd: ROOT, encoding: "utf8" },
+    );
+    expect(res.status).to.equal(1);
+    expect(res.stderr).to.include("--all can only be used with --list");
+  });
+
   it("screenshot --list shows only the step's tab unless --all-pages", () => {
     const own = json("screenshot", MULTI, "--step", "10", "--list");
     const all = json(
@@ -390,6 +433,7 @@ describe("Multi-tab traces", () => {
       "10",
       "--list",
       "--all-pages",
+      "--all",
     );
     expect(own.page_filtered).to.equal(true);
     expect(own.screenshots.every((s) => s.tab === 1)).to.equal(true);
@@ -401,7 +445,7 @@ describe("Multi-tab traces", () => {
 
   it("--index uses the same numbering as --list", () => {
     const own = json("screenshot", MULTI, "--step", "10", "--list");
-    const last = own.screenshots.length;
+    const last = own.screenshots.at(-1).index;
     const res = spawnSync(
       process.execPath,
       [

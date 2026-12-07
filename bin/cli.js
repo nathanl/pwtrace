@@ -329,7 +329,11 @@ program
   .command("screenshot <tracefile>")
   .description("Extract screenshot from trace to JPEG file")
   .requiredOption("--step <number>", "Step number (required)")
-  .option("--list", "List available screenshots with timing info")
+  .option(
+    "--list",
+    "List the screenshots taken during the step, and the nearest before and after it, with timing info",
+  )
+  .option("--all", "With --list, list every screenshot in the trace")
   .option("--index <number>", "Extract specific screenshot by index")
   .addOption(formatOption())
   .option(
@@ -349,7 +353,9 @@ program
    1. List available screenshots for a step
    2. Choose which screenshot to extract by index
 
- Times in the list are ms since the trace started.
+ --list shows the screenshots taken during the step and the nearest one
+ before and after it; --all lists every one. Indexes are the same either
+ way. Times in the list are ms since the trace started.
  
  EXAMPLES:
    # List available screenshots for step 2

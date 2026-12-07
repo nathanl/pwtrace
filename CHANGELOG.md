@@ -71,6 +71,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `screenshot --list` lists the screenshots taken during the step and the nearest one before and after it, instead of every screenshot in the trace; `--all` lists every one. Indexes are unchanged, so `--index` works either way. JSON adds `time_filtered` and `total`
 - `network` text output cuts query strings (often long signed tokens) and `data:` URLs after 40 characters; `--full-urls` shows them in full, and JSON is unchanged. `network --failed` lists repeated failures once, e.g. `20× GET https://cdn.example.com/a.png?X-Amz-… → ✗ net::ERR_ABORTED (1ms–40ms; first at 2.10s, steps 18–20)`, and explains that `net::ERR_ABORTED` (a request the browser cancelled) is rarely the cause of a failure
 - `show` no longer has a "Test Step" column, which repeated each group's title on every row in it: a test step's (or `tracingGroup`'s) title is its Target, and the actions inside it are indented under it in the Action column. `tracingGroup` is shown as `group` (also in JSON `method`)
 - `show` and `network` cut their tables to fit the terminal (160 columns when not a terminal, or `COLUMNS`), ending cut cells in `…`. `--wide` shows them in full

@@ -309,7 +309,7 @@ Playwright trace files contain multiple JPEG screenshots (screencast frames) cap
 2. **Extract by index** - Choose which screenshot to extract based on the timing data
 
 ```bash
-# Step 1: List all screenshots for a step
+# Step 1: List the screenshots around a step
 pwtrace screenshot trace.zip --step 4 --list
 
 # Output shows:
@@ -332,7 +332,8 @@ pwtrace screenshot trace.zip --step 4 --list --format json
 **Options:**
 
 - `--step <number>` - **Required.** Step number to work with
-- `--list` - List all available screenshots with timing info (mutually exclusive with `--index`)
+- `--list` - List the screenshots taken during the step, and the nearest one before and after it, with timing info (mutually exclusive with `--index`)
+- `--all` - With `--list`, list every screenshot in the trace. Indexes are the same with or without it
 - `--index <number>` - Extract specific screenshot by index (mutually exclusive with `--list`)
 - `--output <dir>` - Output directory for extracted screenshots (default: current directory). Created if it doesn't exist; if it can't be created or written to, the command exits 1
 - `--base64` - Output base64-encoded data URI instead of saving file
@@ -342,7 +343,7 @@ pwtrace screenshot trace.zip --step 4 --list --format json
 
 **Why this approach?**
 
-Screenshots are captured asynchronously and may not align perfectly with action boundaries. During page navigations, multiple screenshots might capture loading states. Rather than guessing which screenshot is "correct," this tool shows you ALL screenshots with their precise timing, allowing you to make an informed choice.
+Screenshots are captured asynchronously and may not align perfectly with action boundaries. During page navigations, multiple screenshots might capture loading states. Rather than guessing which screenshot is "correct," this tool shows you the screenshots around the step (those taken during it, and the nearest before and after) with their precise timing, allowing you to make an informed choice. `--all` lists every screenshot in the trace.
 
 Each screenshot shows:
 
@@ -361,17 +362,15 @@ Timing:
   End: 491.61ms
   Duration: 33.48ms
 
-Available screenshots (8 total):
-  [1] at 387.3ms (70.81ms before start) - 2.4KB - 800x450px
+Screenshots around this step (4 of 8; --all lists every one):
+  [4] at 447.1ms (11.03ms before start) - 5.0KB - 800x450px
       Before this step
-  ...
   [5] at 460.4ms (2.22ms after start, 31.25ms before end) - 5.1KB - 800x450px
       During this step
   [6] at 474.3ms (16.14ms after start, 17.33ms before end) - 4.9KB - 800x450px
       During this step
   [7] at 507.0ms (15.37ms after end) - 4.7KB - 800x450px
       After this step
-  ...
 
 To extract a specific screenshot:
   pwtrace screenshot <tracefile> --step 8 --index <number>
