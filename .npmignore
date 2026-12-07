@@ -15,3 +15,6 @@ trace_screenshots/
 # Documentation that's not needed in package
 CONTRIBUTING.md
 .DS_Store
+
+# Planning notes
+todo/

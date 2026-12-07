@@ -1,7 +1,10 @@
 // Records test/fixtures/local-login.zip with the installed Playwright version.
 // Deterministic and offline: serves a small login page from a local server.
 // Covers nested tracing groups, goto/fill/click, console log/warn/error,
-// a 401 request with an Authorization header, and a failing click.
+// an uncaught page error, a 401 request with an Authorization header,
+// a request with no response (blocked port), live form state (typed values,
+// a password, a checkbox checked by script), a link, a hidden input, and a
+// failing click.
 //
 // Usage: node test/record-local-login.js
 const http = require("http");
@@ -17,9 +20,12 @@ const PAGE = `<!doctype html>
   <form id="login" onsubmit="event.preventDefault(); go()">
     <input id="email" placeholder="Email Address">
     <input id="password" type="password" placeholder="Password">
+    <input type="hidden" name="csrf" value="token123">
+    <label><input id="remember" type="checkbox"> Remember me</label>
     <button id="submit" type="submit">Sign In</button>
   </form>
   <div id="msg"></div>
+  <a href="/help">Help</a>
   <script>
     console.log("page loaded");
     console.warn("deprecated thing");
@@ -28,8 +34,14 @@ const PAGE = `<!doctype html>
         method: "POST",
         headers: { Authorization: "Bearer secret" },
       });
+      // Port 1 is blocked by Chromium: a request that never gets a response
+      await fetch("http://127.0.0.1:1/unreachable").catch(() => {});
+      document.getElementById("remember").checked = true;
       document.getElementById("msg").textContent = "status " + r.status;
       console.error("login failed: " + r.status);
+      setTimeout(() => {
+        throw new Error("boom after login");
+      }, 0);
     }
   </script>
 </body></html>`;

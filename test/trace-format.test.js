@@ -87,14 +87,24 @@ describe("Trace format v10 (Playwright 1.65)", () => {
     expect(out.map((m) => m.text)).to.include("login failed: 401");
   });
 
-  it("shows network requests with redacted headers", () => {
+  it("shows failed requests with redacted headers and response body", () => {
     const out = json("network", V10_TRACE, "--failed");
-    expect(out).to.have.length(1);
-    expect(out[0].status).to.equal(401);
-    const auth = out[0].request_headers.find((h) =>
+    const login = out.find((r) => r.status === 401);
+    const auth = login.request_headers.find((h) =>
       /^authorization$/i.test(h.name),
     );
     expect(auth.value).to.equal("<redacted>");
+    expect(login.response_body).to.equal('{"error":"bad credentials"}');
+  });
+
+  it("treats requests with no response as failed", () => {
+    const out = json("network", V10_TRACE, "--failed");
+    const blocked = out.find((r) => r.url.endsWith("/unreachable"));
+    expect(blocked.status).to.be.at.most(0);
+    expect(blocked.failure).to.match(/^net::ERR_/);
+    const text = cli("network", V10_TRACE, "--failed").stdout;
+    expect(text).to.match(/unreachable → ✗ net::ERR_/);
+    expect(text).to.include('Response: {"error":"bad credentials"}');
   });
 
   for (const [flag, phase] of [
@@ -247,5 +257,87 @@ describe("DOM snapshot references", () => {
     const after = trace.getPhaseSnapshot(trace.actions[0], "after");
     expect(after.html[0]).to.equal("DIV");
     expect(Date.now() - started).to.be.below(5000);
+  });
+});
+
+describe("Debugging signals", () => {
+  it("includes uncaught page errors in console output", () => {
+    const out = json("console", V10_TRACE, "--level", "error");
+    const pageError = out.find((m) => m.kind === "pageerror");
+    expect(pageError.text).to.equal("Uncaught Error: boom after login");
+    expect(pageError.level).to.equal("error");
+  });
+
+  it("counts page errors in summary and breakdown adds up", () => {
+    const out = json("summary", V10_TRACE);
+    const c = out.console;
+    expect(c.page_errors).to.equal(1);
+    expect(c.errors + c.warnings + c.logs + c.other).to.equal(c.total);
+  });
+
+  it("shows Playwright's call log for a step", () => {
+    const out = json("step", V10_TRACE, "10");
+    expect(out.call_log.join("\n")).to.include("waiting for locator");
+    const text = cli("step", V10_TRACE, "10").stdout;
+    expect(text).to.include("Call Log:");
+    expect(text).to.include("waiting for locator('button#does-not-exist')");
+  });
+
+  it("shows live form state and redacts passwords", () => {
+    const text = cli("dom", V10_TRACE, "--step", "9", "--after").stdout;
+    expect(text).to.include('id="email" value="a@b.c"');
+    expect(text).to.match(/id="password" type="password" value="<redacted>"/);
+    expect(text).to.match(/id="remember" type="checkbox"[^>]* checked/);
+    // The real password never appears, in any mode
+    for (const args of [[], ["--raw"], ["--format", "json"]]) {
+      const res = cli("dom", V10_TRACE, "--step", "9", "--after", ...args);
+      expect(res.stdout).to.not.include('"pw"');
+      expect(res.stdout).to.not.include('value="pw"');
+      expect(res.stdout).to.not.include("__playwright_value_");
+    }
+  });
+
+  it("lists links but not hidden inputs as interactive", () => {
+    const text = cli("dom", V10_TRACE, "--step", "9", "--interactive").stdout;
+    expect(text).to.include('<a href="/help">');
+    expect(text).to.not.include("csrf");
+  });
+});
+
+describe("Corrupt traces", () => {
+  let tmpDir;
+  before(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "pwtrace-corrupt-test-"));
+  });
+  after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+
+  function zipWith(name, traceText) {
+    const file = path.join(tmpDir, `${name}.zip`);
+    const zip = new AdmZip();
+    zip.addFile("trace.trace", Buffer.from(traceText));
+    zip.writeZip(file);
+    return file;
+  }
+
+  it("fails with exit 2 when nothing parses", () => {
+    const res = cli("summary", zipWith("garbage", "{not json\nalso not\n"));
+    expect(res.code).to.equal(2);
+    expect(res.stderr).to.include("corrupt");
+  });
+
+  it("fails with exit 2 for JSON that is not a Playwright trace", () => {
+    const res = cli("show", zipWith("other", '{"hello":"world"}\n'));
+    expect(res.code).to.equal(2);
+    expect(res.stderr).to.include("no context-options event");
+  });
+
+  it("loads a truncated trace with a single warning", () => {
+    const text = new AdmZip(V10_TRACE).readAsText("trace.trace");
+    const cut = text.slice(0, Math.floor(text.length * 0.6));
+    const res = cli("summary", zipWith("truncated", cut));
+    expect(res.code).to.equal(0);
+    expect(
+      res.stderr.match(/Warning: skipped \d+ unparseable/g),
+    ).to.have.length(1);
   });
 });

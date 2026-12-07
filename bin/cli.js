@@ -102,7 +102,7 @@ program
     1 | ✓      | goto   | /users/login    | 209ms    | (Not captured) |
     2 | ✓      | fill   | "Email Address" | 21ms     | (Not captured) |
     3 | ✓      | fill   | "Password"      | 18ms     | (Not captured) |
-    4 | ✗      | click  | "Sign In"       | 5000ms   | (Not captured) | Timeout waiting...
+    4 | ✗      | click  | "Sign In"       | 5000ms   | (Not captured) | Timeout 5000ms exceeded.
  
  NOTES:
    - "Source" column shows test source file:line when available in trace
@@ -128,7 +128,8 @@ program
    Duration:     1.3s
    Result:       PASSED
    Actions:      25 (1 goto, 2 fill, 8 click, 12 expect)
-   Console:      13 messages (0 errors, 0 warnings, 12 logs)
+   Console:      13 messages (1 errors, 0 warnings, 12 logs, 0 other)
+   Page errors:  1 uncaught (see: pwtrace console <trace> --level error)
    Screenshots:  37 captured
 `,
   )
@@ -158,6 +159,11 @@ program
    Error:
      Timeout 5000ms exceeded.
    
+   Call Log:
+     waiting for locator('button:has-text("Sign In")')
+       locator resolved to <button disabled type="submit">Sign In</button>
+       element is not enabled
+
    Console Errors (around this step):
      [error] Cannot read property 'id' of undefined
  
@@ -174,7 +180,10 @@ program
   .command("console <tracefile>")
   .description("Show console output (logs, warnings, errors)")
   .option("--level <level>", "Filter by level: error, warning, info", "info")
-  .option("--step <number>", "Show console around a specific step")
+  .option(
+    "--step <number>",
+    "Show console messages within 1s of a specific step's start",
+  )
   .option("--format <format>", "Output format: text, json", "text")
   .addHelpText(
     "after",
@@ -189,6 +198,9 @@ program
    [warning] 1.44s  GPU stall due to ReadPixels
    [error]   2.00s  Cannot read property 'id' of undefined
  
+ Uncaught page errors (exceptions, unhandled rejections) are included as
+ errors whose text starts with "Uncaught".
+
  LEVELS:
    error    - Only errors
    warning  - Warnings and errors
@@ -202,7 +214,7 @@ program
   .description(
     "Show DOM state at a specific step (useful for debugging element issues)",
   )
-  .requiredOption("--step <number>", "Step number to show DOM for")
+  .requiredOption("--step <number>", "Step number to show DOM for (required)")
   .option("--action", "Show DOM during the action (matches GUI 'Action' tab)")
   .option("--after", "Show DOM after the action completes")
   .option(
@@ -263,11 +275,7 @@ program
   .requiredOption("--step <number>", "Step number (required)")
   .option("--list", "List available screenshots with timing info")
   .option("--index <number>", "Extract specific screenshot by index")
-  .option(
-    "--format <format>",
-    "Output format for --list: text, json (default: text)",
-    "text",
-  )
+  .option("--format <format>", "Output format for --list: text, json", "text")
   .option("--output <dir>", "Output directory (default: current directory)")
   .option("--base64", "Output base64-encoded image data instead of saving file")
   .option("--binary", "Output raw binary image data to stdout (for piping)")
@@ -308,7 +316,10 @@ program
 program
   .command("network <tracefile>")
   .description("Show network requests (method, URL, status, duration)")
-  .option("--failed", "Show only failed requests (status >= 400)")
+  .option(
+    "--failed",
+    "Show only failed requests (status >= 400 or no response), with failure reason and response body",
+  )
   .option("--format <format>", "Output format: table, json", "table")
   .addHelpText(
     "after",

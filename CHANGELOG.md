@@ -11,12 +11,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Support for traces from newer Playwright versions (trace format v10, tested with Playwright 1.65), which store screencast frames under `screencast/` and identify DOM snapshots by call ID and phase
 - `test/record-local-login.js` records a deterministic, offline fixture trace (`test/fixtures/local-login.zip`)
+- `console`, `step` and `summary` now include uncaught page errors (exceptions and unhandled promise rejections) as errors starting with "Uncaught". JSON console output has a `kind` field (`console` or `pageerror`); `summary` JSON has `console.page_errors`
+- `step` shows Playwright's call log for the action ("Call Log" section; `call_log` in JSON), which explains timeouts: no match, several matches, element disabled, hidden or covered
+- `network --failed` shows the failure reason for requests that got no response (e.g. `net::ERR_CONNECTION_REFUSED`) and text response bodies (also as `failure` and `response_body` in JSON)
+- `dom` shows live form state (typed values, checked boxes, selected options) instead of the original HTML attributes
 
 ### Fixed
 
+- **Security**: `dom` redacts password field values, which become visible now that live form values are shown
 - **Security**: `network` now actually redacts sensitive headers (Authorization, Cookie, Set-Cookie, etc.). Playwright stores headers as `{ name, value }` lists, which the redaction never handled, so their values were printed in full
 - `dom`: snapshots that reference parts of earlier snapshots are now resolved into the full DOM. Previously these were treated as empty (falling back to a different phase, e.g. showing the "after" DOM when "before" was requested) or rendered with parts of the page missing
 - `step` now shows the screenshot taken before the step; a time-unit mismatch meant it never did
+- `dom --interactive` now lists links (`<a href>`), which it always skipped, and elements with clickable ARIA roles as documented; hidden inputs are no longer listed
+- `network --failed` now includes requests that got no response, as the README said; they are also marked ✗ in the table
+- `network --failed`: JSON response bodies were not shown for traces from newer Playwright versions
+- A `trace.trace` with no valid events now fails with exit code 2 instead of reporting "Result: PASSED"; a partly unreadable trace prints one warning instead of one per line
+- `summary`: the console breakdown now adds up to the total (info/debug messages are counted as "other")
+- Faster loading of large traces (actions were matched to their end events in quadratic time)
 - `summary` and `screenshot` no longer count images loaded by the page (e.g. JPEG assets) as screenshots
 - Global `--max-entries`, `--max-entry-size` and `--max-total` flags now take effect; previously they were silently ignored. Environment variables are also now read when a trace is opened rather than when the module loads
 - Exit codes now match the documentation: 2 when a trace can't be read or parsed, 3 when a step is not found (previously every error exited with 1)

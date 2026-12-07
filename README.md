@@ -71,7 +71,7 @@ Duration: 2.3s | Actions: 4 | Result: FAILED
  1 | ✓      | goto   | /users/login    | 209ms    | (Not captured) |
  2 | ✓      | fill   | "Email Address" | 21ms     | (Not captured) |
  3 | ✓      | fill   | "Password"      | 18ms     | (Not captured) |
- 4 | ✗      | click  | "Sign In"       | 5000ms   | (Not captured) | Timeout waiting for selector
+ 4 | ✗      | click  | "Sign In"       | 5000ms   | (Not captured) | Timeout 5000ms exceeded.
 ```
 
 #### Test Step Support
@@ -134,11 +134,20 @@ Selector: button:has-text("Sign In")
 Error:
   Timeout 5000ms exceeded.
 
+Call Log:
+  waiting for locator('button:has-text("Sign In")')
+    locator resolved to <button disabled type="submit">Sign In</button>
+  attempting click action
+    waiting for element to be visible, enabled and stable
+    element is not enabled
+
 Console Errors (around this step):
-  [error] Cannot read property 'id' of undefined
+  [error] Uncaught TypeError: Cannot read properties of undefined (reading 'id')
 ```
 
-**Note:** Test Step context is shown when available (from `tracingGroup` annotations). Source displays the full file path when source annotations are present in the trace.
+**Note:** The Call Log is Playwright's own log for the action. For a timeout it usually says why: no element matched, several matched, or the element was disabled, hidden or covered. Console errors (including uncaught page errors) are those logged within 1 second of the step's start.
+
+Test Step context is shown when available (from `tracingGroup` annotations). Source displays the full file path when source annotations are present in the trace.
 
 ### `summary <tracefile>` - Quick stats
 
@@ -154,8 +163,9 @@ Trace Summary
 Duration:     1.3s
 Result:       PASSED
 Actions:      25 (1 goto, 2 fill, 8 click, 12 expect)
-Console:      13 messages (0 errors, 0 warnings, 12 logs)
-Screenshots:  37 captured
+Console:      13 messages (1 errors, 0 warnings, 12 logs, 0 other)
+Page errors:  1 uncaught (see: pwtrace console <trace> --level error)
+Screenshots:  26 captured
 ```
 
 ### `console <tracefile>` - Show console output
@@ -171,13 +181,15 @@ Output:
 ```
 [warning] 1.44s  [.WebGL-0x13c001c1000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
 [warning] 1.44s  [.WebGL-0x13c001b8600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
-[error]   2.00s  Cannot read property 'id' of undefined
+[error]   2.00s  Uncaught TypeError: Cannot read properties of undefined (reading 'id')
 ```
+
+Uncaught page errors (exceptions and unhandled promise rejections) are included as `error` messages starting with `Uncaught`. In JSON output they have `"kind": "pageerror"`.
 
 **Options:**
 
 - `--level <level>` - Filter by level: `error`, `warning`, `info` (default: `info`)
-- `--step <number>` - Show console output around a specific step
+- `--step <number>` - Show console output within 1 second of a specific step's start
 - `--format <format>` - Output format: `text`, `json` (default: `text`)
 
 ### `dom <tracefile>` - Show DOM state at a step
@@ -253,7 +265,9 @@ URL: https://github.com/
 - `--raw` - Show full DOM without simplification
 - `--format <format>` - Output format: `text`, `json` (default: `text`)
 
-**Note:** The `--action` and `--after` flags are mutually exclusive. Playwright stores many snapshots as references to parts of earlier snapshots; these are resolved into the full DOM. When a step has no snapshot for the requested phase, the tool falls back to another phase of the same step (or the nearest snapshot in time) and displays a note. "Interactive" includes buttons, inputs, anchors with href/role, and common clickable roles.
+**Note:** The `--action` and `--after` flags are mutually exclusive. Playwright stores many snapshots as references to parts of earlier snapshots; these are resolved into the full DOM. When a step has no snapshot for the requested phase, the tool falls back to another phase of the same step (or the nearest snapshot in time) and displays a note. "Interactive" includes buttons, inputs (except `type="hidden"`), selects, textareas, links with `href`, and elements with common clickable ARIA roles (button, link, checkbox, tab, menuitem, etc.).
+
+Form fields show their live state when the snapshot was taken (typed values, checked boxes, selected options), not just the HTML attributes. Password field values are shown as `<redacted>`.
 
 ### `screenshot <tracefile>` - Extract screenshots
 
@@ -269,8 +283,8 @@ Playwright trace files contain multiple JPEG screenshots (screencast frames) cap
 pwtrace screenshot trace.zip --step 4 --list
 
 # Output shows:
-# Screenshot 3: 1234567890123ms (0.52s after step start, during action)
-#   Size: 45.2 KB, Dimensions: 1280x720, Position: during
+#   [3] at 410.4ms (47.75ms before start) - 5KB - 800x450px
+#       Before this step
 
 # Step 2: Extract the screenshot you want by index
 pwtrace screenshot trace.zip --step 4 --index 3
@@ -292,6 +306,7 @@ pwtrace screenshot trace.zip --step 4 --list --format json
 - `--index <number>` - Extract specific screenshot by index (mutually exclusive with `--list`)
 - `--output <dir>` - Output directory for extracted screenshots (default: current directory)
 - `--base64` - Output base64-encoded data URI instead of saving file
+- `--binary` - Output raw JPEG bytes to stdout (for piping, e.g. `> step4.jpg`)
 - `--format <format>` - Format for `--list` mode: `text`, `json` (default: `text`)
 
 **Why this approach?**
@@ -301,34 +316,34 @@ Screenshots are captured asynchronously and may not align perfectly with action 
 Each screenshot shows:
 
 - **Index** - Use this with `--index` to extract
-- **Absolute timestamp** - When the screenshot was captured
+- **Timestamp** - When the screenshot was captured, in ms since the trace started (same clock as step start/end)
 - **Relative timing** - Time before/after step start and end
-- **Position** - Whether it was captured before/during/after the action
+- **Position** - Whether it was captured before, during or after the step
 - **Size and dimensions** - File size and image dimensions
 
 **Example output:**
 
 ```
-Available screenshots for step 4 (click):
-Action: 1.234s - 1.456s (duration: 0.222s)
-──────────────────────────────────────────────────────────────
+Step 8: click
+Timing:
+  Start: 458.13ms
+  End: 491.61ms
+  Duration: 33.48ms
 
-Screenshot 2: 1234500000000ms
-  0.12s before step start, 0.34s before action end
-  Size: 42.1 KB, Dimensions: 1280x720
-  Position: before
+Available screenshots (8 total):
+  [1] at 387.3ms (70.81ms before start) - 2.4KB - 800x450px
+      Before this step
+  ...
+  [5] at 460.4ms (2.22ms after start, 31.25ms before end) - 5.1KB - 800x450px
+      During this step
+  [6] at 474.3ms (16.14ms after start, 17.33ms before end) - 4.9KB - 800x450px
+      During this step
+  [7] at 507.0ms (15.37ms after end) - 4.7KB - 800x450px
+      After this step
+  ...
 
-Screenshot 3: 1234567000000ms
-  0.05s after step start, during action
-  Size: 45.2 KB, Dimensions: 1280x720
-  Position: during
-
-Screenshot 4: 1234600000000ms
-  0.14s after step end
-  Size: 44.8 KB, Dimensions: 1280x720
-  Position: after
-
-To extract a screenshot, use: pwtrace screenshot trace.zip --step 4 --index <N>
+To extract a specific screenshot:
+  pwtrace screenshot <tracefile> --step 8 --index <number>
 ```
 
 ### `network <tracefile>` - Network requests
@@ -337,7 +352,7 @@ To extract a screenshot, use: pwtrace screenshot trace.zip --step 4 --index <N>
 # Show all network requests
 pwtrace network trace.zip
 
-# Show only failed requests with response details
+# Show only failed requests, with failure reason and response body
 pwtrace network trace.zip --failed
 ```
 
@@ -353,9 +368,18 @@ Output:
  GET    | https://github.githubassets.com/assets/github-e1e3b6ab1f72.css            | 200    | 28ms
 ```
 
+With `--failed`:
+
+```
+POST http://localhost:3000/api/login → 401 ✗ (12ms)
+  Response: {"error":"bad credentials"}
+
+GET http://localhost:1/ → ✗ net::ERR_CONNECTION_REFUSED (3ms)
+```
+
 **Options:**
 
-- `--failed` - Show only failed requests (status >= 400 or network errors)
+- `--failed` - Show only failed requests: HTTP status >= 400, or no response at all (connection refused, DNS failure, aborted). Shows text response bodies; in JSON output as `response_body`
 - `--format <format>` - Output format: `table`, `json` (default: `table`)
 
 ## JSON Output
