@@ -393,6 +393,10 @@ program
   )
   .option("--wide", WIDE_HELP)
   .option(
+    "--full-urls",
+    "Show URLs in full (query strings and data: URLs are cut after 40 characters)",
+  )
+  .option(
     "--step <number>",
     "Show only requests made during a step (until the next step starts)",
   )
@@ -414,7 +418,13 @@ program
     1.61s | 8    | POST   | https://example.com/api/login | 401 ✗  | 238ms
 
  Time is when the request started, in seconds since the trace started.
- Step is the step running when the request started.
+ Step is the step running when the request started. Query strings (often
+ long signed tokens) are cut after 40 characters: --full-urls shows them.
+
+ --failed lists repeats together, e.g.
+   20× GET https://cdn.example.com/a.png?X-Amz-Algorithm=… → ✗ net::ERR_ABORTED
+ net::ERR_ABORTED means the browser cancelled the request (the page
+ navigated or closed), which is rarely the cause of a failure.
  
  USE CASES:
    API failures?          Use --failed to see only errors

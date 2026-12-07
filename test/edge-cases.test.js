@@ -424,6 +424,69 @@ describe("Edge cases", () => {
     });
   });
 
+  describe("network --failed and long URLs", () => {
+    const signed = (n) =>
+      `https://cdn.test/img${n % 2}.png?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=${String(n).repeat(64)}`;
+    let file;
+    before(() => {
+      const requests = [1, 2, 3, 4].map((n) => ({
+        type: "resource-snapshot",
+        snapshot: {
+          _monotonicTime: 10 + n * 10,
+          request: { method: "GET", url: signed(n), headers: [] },
+          response: {
+            status: -1,
+            headers: [],
+            _failureText: "net::ERR_ABORTED",
+          },
+          time: n,
+        },
+      }));
+      requests.push({
+        type: "resource-snapshot",
+        snapshot: {
+          _monotonicTime: 80,
+          request: { method: "GET", url: signed(3), headers: [] },
+          response: { status: 500, headers: [] },
+          time: 7,
+        },
+      });
+      file = makeTrace(
+        "signed-urls",
+        [...click("c@1", 5, 30), ...click("c@2", 30, 100)],
+        { "trace.network": requests.map((r) => JSON.stringify(r)).join("\n") },
+      );
+    });
+
+    it("cuts query strings after 40 characters; --full-urls and JSON keep them", () => {
+      const short = `https://cdn.test/img1.png?${signed(1).split("?")[1].slice(0, 39)}…`;
+      expect(cli("network", file, "--wide").stdout).to.include(short);
+      expect(cli("network", file, "--wide", "--full-urls").stdout).to.include(
+        signed(1),
+      );
+      const json = JSON.parse(cli("network", file, "--format", "json").stdout);
+      expect(json[0].url).to.equal(signed(1));
+    });
+
+    it("--failed lists repeats once, with a count, and explains ERR_ABORTED", () => {
+      const text = cli("network", file, "--failed").stdout;
+      // Requests to the same image, with different signatures, go together
+      expect(text).to.match(
+        /^2× GET https:\/\/cdn\.test\/img1\.png\?\S+… → ✗ net::ERR_ABORTED \(1ms–3ms; first at 0\.02s, steps 1–2\)$/m,
+      );
+      expect(text).to.match(
+        /^2× GET https:\/\/cdn\.test\/img0\.png\?\S+… → ✗ net::ERR_ABORTED \(2ms–4ms; first at 0\.03s, step 2\)$/m,
+      );
+      expect(text).to.match(
+        /^GET https:\/\/cdn\.test\/img1\.png\?\S+… → 500 ✗ \(7ms; at 0\.08s, step 2\)$/m,
+      );
+      expect(text).to.include("Note: net::ERR_ABORTED: the browser cancelled");
+      // With full URLs, the signatures differ, so nothing repeats
+      const full = cli("network", file, "--failed", "--full-urls").stdout;
+      expect(full).not.to.include("×");
+    });
+  });
+
   describe("network data", () => {
     it("network --format json prints [] when the trace has no network data", () => {
       const file = makeTrace("no-network", click("c@1", 10, 100));

@@ -400,7 +400,7 @@ Output:
  1.61s | 8    | POST   | http://localhost:3000/api/login  | 401 ✗  | 2ms
 ```
 
-Requests are sorted by start time (seconds since the trace started). "Step" is the step that was running when the request started (see `console --step` for how step time spans work). With several tabs, a "Tab" column is added.
+Requests are sorted by start time (seconds since the trace started). "Step" is the step that was running when the request started (see `console --step` for how step time spans work). With several tabs, a "Tab" column is added. Query strings, which are often long signed tokens, and `data:` URLs are cut after 40 characters, ending in `…`; `--full-urls` shows them in full, and JSON always has the full URL.
 
 With `--failed`:
 
@@ -409,12 +409,19 @@ POST http://localhost:3000/api/login → 401 ✗ (12ms; at 1.61s, step 8)
   Response: {"error":"bad credentials"}
 
 GET http://localhost:1/ → ✗ net::ERR_CONNECTION_REFUSED (3ms; at 1.61s, step 9)
+
+20× GET https://cdn.example.com/photo.png?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-C… → ✗ net::ERR_ABORTED (1ms–40ms; first at 2.10s, steps 18–20)
+
+Note: net::ERR_ABORTED: the browser cancelled the request, usually because the page navigated or closed. It's rarely the cause of a failure.
 ```
+
+Repeated failures (the same method, URL as shown, result and response) are listed once, with a count, the range of their durations, when the first was made and the steps they were made during.
 
 **Options:**
 
 - `--failed` - Show only failed requests: HTTP status >= 400, or no response at all (connection refused, DNS failure, aborted). Shows text response bodies; in JSON output as `response_body`
 - `--step <number>` - Show only requests made during a step
+- `--full-urls` - Show URLs in full, query strings included
 - `--wide` - Show the table in full instead of cutting it to fit the terminal (see [`show`](#show-tracefile---overview-default-command))
 - `--format <format>` - Output format: `table` (or `text`), `json` (default: `table`)
 
