@@ -11,7 +11,11 @@ const screenshotCommand = require("../lib/commands/screenshot");
 const networkCommand = require("../lib/commands/network");
 const { version } = require("../package.json");
 const { setLimits } = require("../lib/trace");
-const { CliError, EXIT_CODES, parsePositiveInt } = require("../lib/errors");
+const {
+  CliError,
+  EXIT_CODES,
+  parseOptionalPositiveInt,
+} = require("../lib/errors");
 
 // Run a command action, mapping errors to the documented exit codes
 function run(action) {
@@ -401,13 +405,14 @@ program
 // Apply global limit flags once they have been parsed
 program.hook("preAction", (thisCommand) => {
   const opts = thisCommand.opts();
-  const limit = (value, flag) =>
-    value === undefined ? undefined : parsePositiveInt(value, flag);
   try {
     setLimits({
-      maxEntries: limit(opts.maxEntries, "--max-entries"),
-      maxEntrySize: limit(opts.maxEntrySize, "--max-entry-size"),
-      maxTotal: limit(opts.maxTotal, "--max-total"),
+      maxEntries: parseOptionalPositiveInt(opts.maxEntries, "--max-entries"),
+      maxEntrySize: parseOptionalPositiveInt(
+        opts.maxEntrySize,
+        "--max-entry-size",
+      ),
+      maxTotal: parseOptionalPositiveInt(opts.maxTotal, "--max-total"),
     });
   } catch (err) {
     console.error(`Error: ${err.message}`);
