@@ -436,6 +436,38 @@ describe("Edge cases", () => {
       expect(json.recovered_errors[1].note).to.match(/invalid selector/);
     });
 
+    it("flags actions that passed with little of their timeout to spare", () => {
+      const file = makeTrace("near-timeout", [
+        // 4.7s of 5s: flagged; 1s of 5s: not
+        ...click("c@1", 10, 4710, {
+          method: "expect",
+          params: {
+            selector: "#status",
+            expression: "to.be.visible",
+            timeout: 5000,
+          },
+        }),
+        ...click("c@2", 4800, 5800, {
+          params: { selector: "#b", timeout: 5000 },
+        }),
+      ]);
+      const line = "step 1 expect: 4.7s of 5.0s (94%) — #status to.be.visible";
+      expect(cli("show", file).stdout).to.include(
+        `Close to timeout (passed with under 30% of the time to spare):\n  ${line}\n`,
+      );
+      expect(cli("summary", file).stdout).to.include(`Near timeout: ${line}\n`);
+      const json = JSON.parse(cli("summary", file, "--format", "json").stdout);
+      expect(json.near_timeouts).to.deep.equal([
+        {
+          step: 1,
+          method: "expect",
+          duration_ms: 4700,
+          timeout_ms: 5000,
+          ratio: 0.94,
+        },
+      ]);
+    });
+
     it("a group's earlier failed child doesn't fail the group", () => {
       const file = makeTrace("group-recovers", [
         ...group("g@1", 10, 50, "Try twice"),

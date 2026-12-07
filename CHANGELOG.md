@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `show` and `summary` list actions that passed but used 70% or more of their timeout ("Close to timeout" / "Near timeout"), e.g. `step 27 expect: 4.7s of 5.0s (94%)`: they'd fail on a slightly slower run, so they're likely causes of flaky failures. JSON has `near_timeouts`
 - `show --slowest [n]` lists only the `n` slowest actions (default 10), slowest first, with the test step each is in, to find where a test's time went. Test steps are left out. JSON has just those actions, and `slowest`
 - `console` shows a message logged several times in a row once, e.g. `polling (×5, last at 2.10s)`, and shows where errors were logged (`at https://example.com/app.js:212`). JSON messages have a `location` (`url`, `line`, `column`, counted from 1) and still list every repeat. Empty values in logged objects' previews show as `""` (`{3: "", 6: Object}`)
 - `show` sizes its columns by their content: a column made wide by a few long cells (e.g. Error, with one failure in a long run) is narrowed first, leaving the room to columns that need it, such as Target. A column with nothing in it (Error, when nothing failed) is left out, and lines have no trailing spaces (`--wide` padded every row to the longest error)

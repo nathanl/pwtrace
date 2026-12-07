@@ -77,6 +77,17 @@ Result: FAILED at step 4: Timeout 5000ms exceeded.
  4 | ✗      | click  | "Sign In"       | 5000ms   | —      | Timeout 5000ms exceeded.
 ```
 
+#### Close to timeout
+
+A step that passed but used most of its timeout would fail on a slightly slower run: a common cause of flaky tests. `show` and `summary` list actions that passed using 70% or more of their timeout (Playwright records the timeout of each waiting action and assertion), closest first:
+
+```
+Close to timeout (passed with under 30% of the time to spare):
+  step 27 expect: 4.7s of 5.0s (94%) — #status to.be.visible
+```
+
+In JSON, `near_timeouts` lists them with `step`, `method`, `duration_ms`, `timeout_ms` and `ratio`.
+
 #### Where the time went: `--slowest`
 
 `show --slowest [n]` lists only the `n` slowest actions (10 if no number is given), slowest first, with the test step each is in. Test steps themselves are left out, as they last as long as the actions in them. Step numbers are the usual ones, for use with `step`. In JSON, `actions` holds just those, and `slowest` is `n`.
@@ -216,6 +227,7 @@ Trace Summary
 Duration:     1.3s
 Result:       PASSED (2 recovered errors)
 Recovered:    2× evaluateExpression: Execution context was destroyed (navigation; usually harmless) — steps 7, 15
+Near timeout: step 21 expect: 4.7s of 5.0s (94%) — #status to.be.visible
 Actions:      25 (1 goto, 2 fill, 8 click, 12 expect)
 Console:      13 messages (1 errors, 0 warnings, 12 logs, 0 other)
 Page errors:  1 uncaught (see: pwtrace console <trace> --level error)

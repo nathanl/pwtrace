@@ -152,6 +152,8 @@ program
      other traces, the run FAILED if its last action did. Other failed
      actions are "(recovered)": the test carried on. A test step is ✗
      when the failure was inside it ("step N failed")
+   - "Close to timeout" lists actions that passed using 70% or more of
+     their timeout: they'd fail on a slightly slower run (flaky tests)
    - The Result line says which step failed and why; recovered errors
      are listed under it, grouped by message, with a note for common
      kinds (a navigation race: usually harmless; an invalid selector:
@@ -180,6 +182,7 @@ program
    Result:       FAILED at step 25: Timeout 5000ms exceeded.
    Recovered:    1× evaluateExpression: Execution context was destroyed
                  (navigation; usually harmless) — step 7
+   Near timeout: step 21 expect: 4.7s of 5.0s (94%) — #status to.be.visible
    Actions:      25 (1 goto, 2 fill, 8 click, 12 expect)
    Console:      13 messages (1 errors, 0 warnings, 12 logs, 0 other)
    Page errors:  1 uncaught (see: pwtrace console <trace> --level error)
