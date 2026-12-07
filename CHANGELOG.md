@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Playwright Test traces: the zips the test runner writes (`trace: 'on'`, `retain-on-failure`, ...), which hold `test.trace` and a `<n>-trace.trace` per browser context instead of `trace.trace`, were rejected as "missing trace.trace entry". pwtrace now reads them, merging the runner's record into the steps: hooks and `test.step()` blocks appear as test step rows around the actions they ran, assertions with no browser call (e.g. `expect(n).toBe(2)`) are listed, a failed assertion shows the runner's full error (first line in `show`, all of it in `step`), and a test that fails outside any step (an error thrown in the test body, a test timeout) is FAILED, with the error printed by `show` and `summary` and listed in their JSON as `errors_outside_steps`
 - Support for traces from newer Playwright versions (trace format v10, tested with Playwright 1.65), which store screencast frames under `screencast/` and identify DOM snapshots by call ID and phase
 - `test/record-local-login.js` records a deterministic, offline fixture trace (`test/fixtures/local-login.zip`)
 - `console`, `step` and `summary` now include uncaught page errors (exceptions and unhandled promise rejections) as errors starting with "Uncaught". JSON console output has a `kind` field (`console` or `pageerror`); `summary` JSON has `console.page_errors`

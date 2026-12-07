@@ -125,8 +125,11 @@ program
    - "Tab" column appears when the trace has more than one page
    - Target shows locators as you'd write them, fill values (passwords
      redacted), wait times, and URL patterns
-   - Step numbers count every row (newPage, tracingGroup, internal calls),
-     so they differ from your test's own steps. Use them with other commands
+   - Step numbers count every row (newPage, test steps and hooks, internal
+     calls), so they differ from your test's own steps. Use them with
+     other commands
+   - Playwright Test traces also list hooks, test.step blocks and
+     assertions, and errors outside any step ("Error (not in any step)")
 `,
   )
   .action(run(showCommand));
