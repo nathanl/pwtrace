@@ -32,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `Result: FAILED` for runs that passed: any failed action failed the run, even one the test caught and carried on from (e.g. an `evaluateExpression` interrupted by a navigation). Playwright Test traces now use the runner's record of whether the test failed; for other traces, the run FAILED if its last action (other than a test step) did. Other failed actions are "recovered errors": still ✗, marked "(recovered)", and counted in the result (`Result: PASSED (2 recovered errors)`). JSON adds `failed_step` and `recovered_errors` to `show`, `recovered_errors` to `summary`, and `recovered` and `failed_step` to each action. `summary`'s "at step N" is now the step that failed the test, not the first failed action
+- A test step (`tracingGroup`) showed ✓ when the step that failed the test was inside it. It's now ✗, with "step N failed" as its error in `show` and in `step`'s Status
 - `network --format json` printed plain text ("No network data found in trace") for a trace with no network data; it now prints `[]`
 - A line in `trace.network` that is valid JSON but not an object (e.g. `null`) crashed `network` and `step` with exit code 1; it is now skipped. A corrupt `trace.network` no longer stops `step`: it warns and shows the step without failed requests
 - `step` now lists failed `console.assert` calls under "Console Errors", as `console --level error` and `summary` already did

@@ -76,6 +76,15 @@ Duration: 2.3s | Actions: 4 | Result: FAILED
  4 | ✗      | click  | "Sign In"       | 5000ms   | (Not captured) | Timeout 5000ms exceeded.
 ```
 
+#### Result: PASSED or FAILED
+
+A failed action doesn't always mean a failed test: tests often catch an error and carry on (e.g. retrying a check that a navigation interrupted). So:
+
+- **Playwright Test traces** record why the test failed, and pwtrace uses that: the test FAILED if the runner recorded an error.
+- **Other traces** don't, so the run FAILED if its last action (other than a test step) failed.
+
+Any other failed action is a **recovered error**: still ✗, with "(recovered)" before its error, and counted in the result, e.g. `Result: PASSED (2 recovered errors)`. They can still point at a real bug, such as a typo in a selector the test swallowed. A test step (group) is ✗ when a failure that failed the test happened inside it, and its Error says which step, e.g. `step 27 failed`. In JSON, `failed_step` is the step that failed the test, `recovered_errors` lists the others, and each action has `recovered` and (for groups) `failed_step`.
+
 #### Test Step Support
 
 When the trace has test steps (`test.step()` blocks and hooks in Playwright Test traces, or `tracingGroup` in others), an additional "Test Step" column appears automatically, grouping related actions. Steps are 1-indexed. Actions include user operations (click, fill, goto) and selected internal events (e.g., evaluateExpression) as recorded by the Playwright trace.

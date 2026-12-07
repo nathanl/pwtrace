@@ -238,6 +238,111 @@ describe("Edge cases", () => {
     });
   });
 
+  describe("result and recovered failures", () => {
+    const failed = (callId, start, end, method, message, extra = {}) => [
+      {
+        type: "before",
+        callId,
+        startTime: start,
+        method,
+        params: {},
+        ...extra,
+      },
+      { type: "after", callId, endTime: end, error: { message } },
+    ];
+    const group = (callId, start, end, title) => [
+      {
+        type: "before",
+        callId,
+        startTime: start,
+        method: "tracingGroup",
+        title,
+      },
+      { type: "after", callId, endTime: end },
+    ];
+    // Step 1 fails but the test carries on; step 2 passes
+    const recoveredEvents = [
+      ...failed(
+        "c@1",
+        10,
+        20,
+        "evaluateExpression",
+        "Execution context was destroyed",
+      ),
+      ...click("c@2", 30, 40),
+    ];
+
+    it("a failure the test carried on from doesn't fail the run", () => {
+      const file = makeTrace("recovered", recoveredEvents);
+      const show = JSON.parse(cli("show", file, "--format", "json").stdout);
+      expect(show.result).to.equal("PASSED");
+      expect(show.failed_step).to.equal(null);
+      expect(show.recovered_errors).to.deep.equal([
+        {
+          step: 1,
+          method: "evaluateExpression",
+          error: "Execution context was destroyed",
+        },
+      ]);
+      expect(show.actions[0]).to.include({ status: "failed", recovered: true });
+
+      const text = cli("show", file).stdout;
+      expect(text).to.include("Result: PASSED (1 recovered error)");
+      expect(text).to.include("(recovered) Execution context was destroyed");
+      expect(cli("summary", file).stdout).to.include(
+        "Result:       PASSED (1 recovered error)\n",
+      );
+      expect(cli("step", file, "1").stdout).to.include(
+        "Status:   FAILED (recovered: the test carried on)",
+      );
+    });
+
+    it("the last action failing fails the run, and the groups it's in", () => {
+      const file = makeTrace("group-fails", [
+        ...recoveredEvents,
+        ...group("g@1", 50, 5070, "Check status"),
+        ...failed("c@3", 60, 5060, "expect", "Expect failed", {
+          parentId: "g@1",
+        }),
+      ]);
+      const show = JSON.parse(cli("show", file, "--format", "json").stdout);
+      expect(show.result).to.equal("FAILED");
+      expect(show.failed_step).to.equal(4);
+      expect(show.recovered_errors.map((e) => e.step)).to.deep.equal([1]);
+      expect(show.actions[2]).to.include({
+        method: "tracingGroup",
+        status: "failed",
+        recovered: false,
+        failed_step: 4,
+      });
+
+      const text = cli("show", file).stdout;
+      expect(text).to.include("Result: FAILED (1 recovered error)");
+      expect(text).to.match(/^ 3 \| ✗ .*\| step 4 failed *$/m);
+      expect(cli("summary", file).stdout).to.include(
+        "Result:       FAILED (1 recovered error) at step 4\n",
+      );
+      expect(cli("step", file, "3").stdout).to.include(
+        "Status:   FAILED (step 4 failed)",
+      );
+    });
+
+    it("a group's earlier failed child doesn't fail the group", () => {
+      const file = makeTrace("group-recovers", [
+        ...group("g@1", 10, 50, "Try twice"),
+        ...failed("c@1", 15, 20, "click", "Timeout", { parentId: "g@1" }),
+        ...click("c@2", 25, 40, { parentId: "g@1" }),
+      ]);
+      const show = JSON.parse(cli("show", file, "--format", "json").stdout);
+      expect(show.result).to.equal("PASSED");
+      expect(show.actions.map((a) => a.status)).to.deep.equal([
+        "passed",
+        "failed",
+        "passed",
+      ]);
+    });
+  });
+
   describe("network data", () => {
     it("network --format json prints [] when the trace has no network data", () => {
       const file = makeTrace("no-network", click("c@1", 10, 100));

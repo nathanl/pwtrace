@@ -130,6 +130,10 @@ program
      other commands
    - Playwright Test traces also list hooks, test.step blocks and
      assertions, and errors outside any step ("Error (not in any step)")
+   - Result: Playwright Test traces record whether the test failed; for
+     other traces, the run FAILED if its last action did. Other failed
+     actions are "(recovered)": the test carried on. A test step is ✗
+     when the failure was inside it ("step N failed")
 `,
   )
   .action(run(showCommand));
