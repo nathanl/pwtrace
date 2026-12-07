@@ -367,3 +367,61 @@ describe("flag combinations", () => {
     expect(out).to.not.have.property("path");
   });
 });
+
+describe("screenshot --output", () => {
+  let dir;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "pwtrace-out-test-"));
+  });
+  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  const extract = (output) =>
+    cli([
+      "screenshot",
+      TRACE,
+      "--step",
+      "2",
+      "--index",
+      "1",
+      "--output",
+      output,
+    ]);
+
+  it("writes outside the current directory, creating missing folders", () => {
+    const target = path.join(dir, "a", "b");
+    const res = extract(target);
+    expect(res.code).to.equal(0);
+    expect(
+      fs.existsSync(path.join(target, "step-2-screenshot-1.jpeg")),
+    ).to.equal(true);
+  });
+
+  it("leaves no temp directories behind", () => {
+    const tempDirs = () =>
+      fs.readdirSync(os.tmpdir()).filter((f) => /^pwtrace-[^-]+$/.test(f));
+    const before = tempDirs();
+    expect(extract(dir).code).to.equal(0);
+    expect(tempDirs()).to.deep.equal(before);
+  });
+
+  it("exits 1 when a file is in the way", () => {
+    fs.writeFileSync(path.join(dir, "file"), "");
+    const res = extract(path.join(dir, "file", "sub"));
+    expect(res.code).to.equal(1);
+    expect(res.stderr).to.include("Cannot create output directory");
+    expect(res.stderr).to.include("a file with that name is in the way");
+  });
+
+  it("exits 1 when the directory isn't writable", function () {
+    if (process.getuid && process.getuid() === 0) this.skip();
+    const ro = path.join(dir, "ro");
+    fs.mkdirSync(ro, { mode: 0o555 });
+    try {
+      const res = extract(ro);
+      expect(res.code).to.equal(1);
+      expect(res.stderr).to.match(/Cannot write .*: permission denied/);
+    } finally {
+      fs.chmodSync(ro, 0o755);
+    }
+  });
+});

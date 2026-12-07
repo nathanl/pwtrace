@@ -4,7 +4,6 @@ Stories for known problems and improvements, mostly from hands-on testing before
 
 Ordered roughly by value for LLM debugging:
 
-1. [`screenshot --output` silently writes to a temp dir](screenshot-output-dir.md)
 1. [Validate `PWTRACE_*` environment variables like the flags](env-var-validation.md)
 1. [Confusing error for a mistyped subcommand](mistyped-subcommand.md)
 1. [Tidy recording scripts and package contents](repo-housekeeping.md)

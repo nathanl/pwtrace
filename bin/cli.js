@@ -309,7 +309,10 @@ program
   .option("--list", "List available screenshots with timing info")
   .option("--index <number>", "Extract specific screenshot by index")
   .addOption(formatOption())
-  .option("--output <dir>", "Output directory (default: current directory)")
+  .option(
+    "--output <dir>",
+    "Output directory, created if needed (default: current directory)",
+  )
   .option("--base64", "Output base64-encoded image data instead of saving file")
   .option("--binary", "Output raw binary image data to stdout (for piping)")
   .option(

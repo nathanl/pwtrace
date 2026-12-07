@@ -320,7 +320,7 @@ pwtrace screenshot trace.zip --step 4 --list --format json
 - `--step <number>` - **Required.** Step number to work with
 - `--list` - List all available screenshots with timing info (mutually exclusive with `--index`)
 - `--index <number>` - Extract specific screenshot by index (mutually exclusive with `--list`)
-- `--output <dir>` - Output directory for extracted screenshots (default: current directory)
+- `--output <dir>` - Output directory for extracted screenshots (default: current directory). Created if it doesn't exist; if it can't be created or written to, the command exits 1
 - `--base64` - Output base64-encoded data URI instead of saving file
 - `--binary` - Output raw JPEG bytes to stdout (for piping, e.g. `> step4.jpg`). Can't be combined with `--base64`, `--output` or `--format json`
 - `--all-pages` - In traces with several tabs, include screenshots from all tabs. By default only the step's own tab is listed, and `--index` numbers refer to that list
