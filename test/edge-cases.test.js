@@ -57,6 +57,24 @@ describe("Edge cases", () => {
     { type: "after", callId, endTime: end },
   ];
 
+  it("show's table shortens a CSS locator and(getBy...); JSON doesn't", () => {
+    const selector = `css=input:not([type='hidden']),textarea >> internal:and="internal:label=\\"Email Address\\"i" >> visible=true`;
+    const file = makeTrace(
+      "short-locator",
+      click("c@1", 10, 20, {
+        method: "fill",
+        params: { selector, value: "a@b.c" },
+      }),
+    );
+    expect(cli("show", file).stdout).to.include(
+      `| getByLabel('Email Address').filter({ visible: true }) = "a@b.c" |`,
+    );
+    const json = JSON.parse(cli("show", file, "--format", "json").stdout);
+    expect(json.actions[0].target).to.equal(
+      `locator("input:not([type='hidden']),textarea").and(getByLabel('Email Address')).filter({ visible: true }) = "a@b.c"`,
+    );
+  });
+
   it("step shows only the last 30 call log lines", () => {
     const log = Array.from({ length: 40 }, (_, i) => ({
       type: "log",

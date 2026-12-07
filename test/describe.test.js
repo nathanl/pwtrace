@@ -59,7 +59,9 @@ describe("toLocator()", () => {
       'li >> internal:has-text="Done"i',
       "locator('li').filter({ hasText: 'Done' })",
     ],
-    ['internal:text="it\'s"i', "getByText('it\\'s')"],
+    // Double quotes when the text has a ' (and no ")
+    ['internal:text="it\'s"i', 'getByText("it\'s")'],
+    ['internal:text="say \\"it\'s\\""i', "getByText('say \"it\\'s\"')"],
     [
       'li >> internal:has-not-text="Done"i',
       "locator('li').filter({ hasNotText: 'Done' })",
@@ -67,7 +69,7 @@ describe("toLocator()", () => {
     // Combined locators: and(), or(), filter({ has }), filter({ hasNot })
     [
       `css=input:not([type='hidden']),textarea >> internal:and="internal:label=\\"Email Address\\"i" >> visible=true`,
-      "locator('input:not([type=\\'hidden\\']),textarea').and(getByLabel('Email Address')).filter({ visible: true })",
+      `locator("input:not([type='hidden']),textarea").and(getByLabel('Email Address')).filter({ visible: true })`,
     ],
     [
       'internal:role=button >> internal:or="#save"',
@@ -94,6 +96,22 @@ describe("toLocator()", () => {
       expect(toLocator(selector)).to.equal(expected);
     });
   }
+
+  it("with short, shows a CSS locator and(getBy...) as the getBy part", () => {
+    const short = (selector) => toLocator(selector, { short: true });
+    expect(
+      short(
+        `css=input:not([type='hidden']),textarea >> internal:and="internal:label=\\"Email Address\\"i" >> visible=true`,
+      ),
+    ).to.equal("getByLabel('Email Address').filter({ visible: true })");
+    // Not when the and() isn't a getBy, or the first part isn't CSS
+    expect(short('li >> internal:and=".done"')).to.equal(
+      "locator('li').and(locator('.done'))",
+    );
+    expect(
+      short('internal:role=button >> internal:and="internal:label=\\"X\\"i"'),
+    ).to.equal("getByRole('button').and(getByLabel('X'))");
+  });
 });
 
 describe("actionLocator()", () => {

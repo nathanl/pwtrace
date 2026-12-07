@@ -130,7 +130,8 @@ program
      when the trace has only the line of the test step the call is in
    - "Tab" column appears when the trace has more than one page
    - Target shows locators as you'd write them, fill values (passwords
-     redacted), wait times, and URL patterns
+     redacted), wait times, and URL patterns. A CSS locator narrowed by
+     .and(getBy...) shows just the getBy part (in full in step and JSON)
    - Duration runs from the start of the trace to the end of its last step
    - Step numbers count every row (newPage, test steps and hooks, internal
      calls), so they differ from your test's own steps. Use them with

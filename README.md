@@ -133,7 +133,7 @@ Result: FAILED at step 10: Timeout 1000ms exceeded.
  10 | ✗      | click               | button#does-not-exist               | 1000ms   | login.spec.ts:17  | Timeout 1000ms exceeded.
 ```
 
-The Target column shows what each action acted on and its key argument: typed values for `fill` (`<redacted>` for password fields), the key for `press`, the wait time for `waitForTimeout`, the URL pattern for `waitForURL` (shown as `waitForNavigation`), and so on. Locators are shown the way you'd write them in a test, e.g. `getByRole('button', { name: 'Save' })`; in Playwright Test traces, exactly as the test wrote them (the runner records that). Plain CSS selectors are shown as they are.
+The Target column shows what each action acted on and its key argument: typed values for `fill` (`<redacted>` for password fields), the key for `press`, the wait time for `waitForTimeout`, the URL pattern for `waitForURL` (shown as `waitForNavigation`), and so on. Locators are shown the way you'd write them in a test, e.g. `getByRole('button', { name: 'Save' })`; in Playwright Test traces, exactly as the test wrote them (the runner records that). Plain CSS selectors are shown as they are. Strings are in single quotes, or double quotes when they contain a `'`. To keep the table readable, a CSS locator narrowed with `.and(getBy…)` shows just the `getBy…` part, e.g. `getByLabel('Email Address')` for `locator("input:not([type='hidden']),textarea").and(getByLabel('Email Address'))`; `step` and JSON show it in full.
 
 When a trace has more than one page (tab), a "Tab" column shows which tab each step ran on (1 = the first page seen in the trace). Steps that don't belong to a page, like `newPage`, have no tab.
 
