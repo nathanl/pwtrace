@@ -8,16 +8,12 @@
 // sends with later requests. --pass skips the failing click, for a trace
 // whose result is PASSED.
 //
-// Records with the installed Playwright unless PWTRACE_PLAYWRIGHT points to
-// another Playwright package directory, e.g. to record the older trace
-// format with Playwright 1.57 (see "Test fixtures" in README.md).
-//
 // Usage: node test/record-local-login.js [--pass] [output.zip]
 //   node test/record-local-login.js
 //   node test/record-local-login.js --pass test/fixtures/local-login-pass.zip
 const http = require("http");
 const path = require("path");
-const { chromium } = require(process.env.PWTRACE_PLAYWRIGHT || "playwright");
+const { chromium } = require("playwright");
 
 const args = process.argv.slice(2);
 const PASS = args.includes("--pass");

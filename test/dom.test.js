@@ -119,7 +119,7 @@ describe("DOM utilities", () => {
     it("marks a target with children on its opening line", () => {
       const input = [
         "DIV",
-        { __playwright_target__: "call@3" },
+        { __playwright_target__: "" },
         ["SPAN", {}, "x"],
         ["SPAN", {}, "y"],
       ];

@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Playwright Test traces: the zips the test runner writes (`trace: 'on'`, `retain-on-failure`, ...), which hold `test.trace` and a `<n>-trace.trace` per browser context instead of `trace.trace`, were rejected as "missing trace.trace entry". pwtrace now reads them, merging the runner's record into the steps: hooks and `test.step()` blocks appear as test step rows around the actions they ran, assertions with no browser call (e.g. `expect(n).toBe(2)`) are listed, a failed assertion shows the runner's full error (first line in `show`, all of it in `step`), and a test that fails outside any step (an error thrown in the test body, a test timeout) is FAILED, with the error printed by `show` and `summary` and listed in their JSON as `errors_outside_steps`
-- Support for traces from newer Playwright versions (trace format v10, tested with Playwright 1.65), which store screencast frames under `screencast/` and identify DOM snapshots by call ID and phase
+- Support for traces from Playwright 1.65.1 and later (trace format v10), which store screencast frames under `screencast/` and identify DOM snapshots by call ID and phase
 - `test/record-local-login.js` records a deterministic, offline fixture trace (`test/fixtures/local-login.zip`)
 - `console`, `step` and `summary` now include uncaught page errors (exceptions and unhandled promise rejections) as errors starting with "Uncaught". JSON console output has a `kind` field (`console` or `pageerror`); `summary` JSON has `console.page_errors`
 - `step` shows Playwright's call log for the action ("Call Log" section; `call_log` in JSON), which explains timeouts: no match, several matches, element disabled, hidden or covered
@@ -76,12 +76,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Invalid numeric arguments (`step` number, `--step`, `--index`, limit flags) and unknown `console --level` values are now rejected with exit code 1; previously some were silently accepted
 - `screenshot` now validates its options before reading the trace
 - All error messages now use a consistent `Error: <message>` format on stderr; set `DEBUG=1` to print a stack trace
-- Test fixtures are all recorded offline from local pages, in both the current trace format and the older v8 format (Playwright 1.57), replacing traces recorded from live websites. Recorders accept an output file and `PWTRACE_PLAYWRIGHT` to record with another Playwright version
+- Test fixtures are all recorded offline from local pages with the installed Playwright, replacing traces recorded from live websites, and include Playwright Test runner traces. Recorders accept an output file
 - The npm package lists its contents in `package.json` (`files`) instead of `.npmignore`, so it no longer includes `CLAUDE.md` or `RELEASING.md`
 - `npm test` runs every test with mocha (the table tests used `node:test`)
 
 ### Removed
 
+- **BREAKING**: Traces from Playwright before 1.65.1 (trace format v8 and older) are no longer read. They exit with code 2 and "Unsupported trace format vN"
 - **BREAKING**: The global `--safe` and `--no-color` flags, which had no effect (sanitization is always on and output has no colors)
 
 ## [0.3.0] - 2026-02-18

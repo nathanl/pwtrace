@@ -11,14 +11,10 @@
 //   4 waitForTimeout 2000     9 click button in iframe (tab 1)
 //   5 newPage (tab 2)        10 click #loadd (tab 1, typo) -> fails
 //
-// Records with the installed Playwright unless PWTRACE_PLAYWRIGHT points to
-// another Playwright package directory, e.g. to record the older trace
-// format with Playwright 1.57 (see "Test fixtures" in README.md).
-//
 // Usage: node test/record-multi-page.js [output.zip]
 const http = require("http");
 const path = require("path");
-const { chromium } = require(process.env.PWTRACE_PLAYWRIGHT || "playwright");
+const { chromium } = require("playwright");
 
 const OUT = path.resolve(
   process.argv[2] || path.join(__dirname, "fixtures", "multi-page.zip"),

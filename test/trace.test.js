@@ -2,12 +2,8 @@ const { expect } = require("chai");
 const path = require("path");
 const Trace = require("../lib/trace");
 
-const PASSING_TRACE = path.join(
-  __dirname,
-  "fixtures",
-  "local-login-pass-v8.zip",
-);
-const FAILING_TRACE = path.join(__dirname, "fixtures", "local-login-v8.zip");
+const PASSING_TRACE = path.join(__dirname, "fixtures", "local-login-pass.zip");
+const FAILING_TRACE = path.join(__dirname, "fixtures", "local-login.zip");
 
 describe("Trace", () => {
   describe("load()", () => {
@@ -164,19 +160,6 @@ describe("Trace", () => {
         expect(ss).to.have.property("timestamp");
         expect(ss.name).to.match(/\.jpeg$/);
       });
-    });
-  });
-
-  describe("getSnapshot()", () => {
-    it("should get snapshot by name", () => {
-      const trace = new Trace(PASSING_TRACE);
-      trace.load();
-
-      const action = trace.actions[1];
-      if (action.beforeSnapshot) {
-        const snapshot = trace.getSnapshot(action.beforeSnapshot);
-        expect(snapshot).to.exist;
-      }
     });
   });
 

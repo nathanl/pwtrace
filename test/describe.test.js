@@ -5,7 +5,6 @@ const { toLocator, describeTarget, displayMethod } = require("../lib/describe");
 
 const ROOT = path.join(__dirname, "..");
 const LOGIN = path.join(__dirname, "fixtures", "local-login.zip");
-const LOGIN_V8 = path.join(__dirname, "fixtures", "local-login-v8.zip");
 
 function json(...args) {
   const res = spawnSync(
@@ -176,10 +175,8 @@ describe("show/step targets", () => {
       run("dom", trace, "--step", step, "--after"),
       run("dom", trace, "--step", step, "--after", "--format", "json"),
     ];
-    for (const trace of [LOGIN, LOGIN_V8]) {
-      for (const out of outputs(trace, "7")) {
-        expect(out).to.not.include("FakePassword123!");
-      }
+    for (const out of outputs(LOGIN, "7")) {
+      expect(out).to.not.include("FakePassword123!");
     }
     // Non-password values are still shown
     expect(run("step", LOGIN, "6")).to.include('fill("a@b.c")');

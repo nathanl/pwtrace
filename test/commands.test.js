@@ -6,13 +6,9 @@ const os = require("os");
 const AdmZip = require("adm-zip");
 
 // Recorded by test/record-local-login.js; see README.md "Test fixtures".
-// Older trace format (Playwright 1.57): passing, and failing at step 10
-const PASSING_TRACE = path.join(
-  __dirname,
-  "fixtures",
-  "local-login-pass-v8.zip",
-);
-const FAILING_TRACE = path.join(__dirname, "fixtures", "local-login-v8.zip");
+// Passing, and failing at step 10
+const PASSING_TRACE = path.join(__dirname, "fixtures", "local-login-pass.zip");
+const FAILING_TRACE = path.join(__dirname, "fixtures", "local-login.zip");
 // Current format, with nested test steps and source lines
 const LOGIN_TRACE = path.join(__dirname, "fixtures", "local-login.zip");
 

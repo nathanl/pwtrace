@@ -1,5 +1,5 @@
-// Trace format compatibility: legacy (format v8, Playwright 1.57) and
-// newer (format v10, Playwright 1.65) traces, plus DOM snapshot references.
+// Trace format v10 (Playwright 1.65.1 and later), plus DOM snapshot
+// references. Older formats are rejected.
 const { expect } = require("chai");
 const { spawnSync } = require("child_process");
 const path = require("path");
@@ -10,7 +10,6 @@ const Trace = require("../lib/trace");
 
 const ROOT = path.join(__dirname, "..");
 const V10_TRACE = path.join(__dirname, "fixtures", "local-login.zip");
-const V8_TRACE = path.join(__dirname, "fixtures", "local-login-v8.zip");
 
 function cli(...args) {
   const res = spawnSync(
@@ -151,38 +150,23 @@ describe("Trace format v10 (Playwright 1.65)", () => {
   });
 });
 
-describe("Trace format v8 (Playwright 1.57)", () => {
-  it("reads per-call source lines from numeric trace.stacks keys", () => {
-    // Older traces key trace.stacks by number (6 means callId "call@6")
-    const out = json("show", V8_TRACE);
-    // Lines of the calls in test/record-local-login.js
-    expect(out.actions.map((a) => a.source && a.source.line)).to.deep.equal([
-      84, 86, 87, 88, 90, 91, 92, 93, 94, 97,
-    ]);
-  });
-
-  it("does not count page images as screenshots", () => {
-    const trace = new Trace(V8_TRACE).load();
-    const shots = trace.getScreenshots();
-    expect(shots.length).to.be.greaterThan(0);
-    for (const s of shots)
-      expect(s.name).to.match(/^resources\/page@.+\.jpeg$/);
-  });
-
-  it("uses monotonic screenshot timestamps", () => {
-    const trace = new Trace(V8_TRACE).load();
-    const last = trace.actions[trace.actions.length - 1];
-    for (const s of trace.getScreenshots()) {
-      // Monotonic ms since trace start, not epoch ms
-      expect(s.timestamp).to.be.below(last.endTime + 60000);
+describe("Older trace formats", () => {
+  it("are rejected with the version pwtrace needs", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pwtrace-v8-"));
+    try {
+      const file = path.join(dir, "v8.zip");
+      const zip = new AdmZip();
+      const options = { version: 8, type: "context-options", wallTime: 0 };
+      zip.addFile("trace.trace", Buffer.from(JSON.stringify(options)));
+      zip.writeZip(file);
+      const res = cli("show", file);
+      expect(res.code).to.equal(2);
+      expect(res.stderr).to.equal(
+        "Error: Unsupported trace format v8: pwtrace reads format v10, from Playwright 1.65.1 and later\n",
+      );
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
     }
-  });
-
-  it("shows the screenshot before a step", () => {
-    // Chromium only sent frames once the page changed, so the first steps
-    // have none; step 10 starts after the login click updated the page
-    const out = json("step", V8_TRACE, "10");
-    expect(out.screenshot).to.match(/^resources\/page@/);
   });
 });
 
