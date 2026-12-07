@@ -109,6 +109,8 @@ program
      has source info (recorded with tracing option sources: true)
    - Shows "(Not captured)" when source info is not available
    - "Tab" column appears when the trace has more than one page
+   - Target shows locators as you'd write them, fill values (passwords
+     redacted), wait times, and URL patterns
 `,
   )
   .action(run(showCommand));
@@ -156,7 +158,8 @@ program
    Source: /path/to/test/homepage_test.ts:25
    Status:   FAILED (timeout)
    Duration: 5.0s
-   Selector: button:has-text("Sign In")
+   Locator:  getByRole('button', { name: 'Sign In' })
+   Selector: internal:role=button[name="Sign In"i]
    
    Error:
      Timeout 5000ms exceeded.
@@ -181,7 +184,11 @@ program
 program
   .command("console <tracefile>")
   .description("Show console output (logs, warnings, errors)")
-  .option("--level <level>", "Filter by level: error, warning, info", "info")
+  .option(
+    "--level <level>",
+    "Minimum level: error, warning, info, debug",
+    "info",
+  )
   .option(
     "--step <number>",
     "Show messages logged during a step (until the next step starts)",
@@ -204,9 +211,10 @@ program
  errors whose text starts with "Uncaught".
 
  LEVELS:
-   error    - Only errors
+   error    - Errors and failed console.assert calls
    warning  - Warnings and errors
-   info     - Everything (default)
+   info     - Everything except console.debug (default)
+   debug    - Everything
 `,
   )
   .action(run(consoleCommand));
@@ -225,7 +233,7 @@ program
   )
   .option(
     "--selector <selector>",
-    "Filter elements by CSS selector (tag, #id, .class)",
+    'Find elements by CSS selector (also :contains("text"))',
   )
   .option("--raw", "Show full DOM without simplification")
   .option("--format <format>", "Output format: text, json", "text")
@@ -247,6 +255,7 @@ program
    pwtrace dom trace.zip --step 4 --interactive
    pwtrace dom trace.zip --step 4 --selector button
    pwtrace dom trace.zip --step 4 --selector "#submit-btn"
+   pwtrace dom trace.zip --step 4 --selector 'form button:contains("Sign in")'
    pwtrace dom trace.zip --step 4 --raw
  
  OUTPUT:
@@ -328,6 +337,10 @@ program
     "--failed",
     "Show only failed requests (status >= 400 or no response), with failure reason and response body",
   )
+  .option(
+    "--step <number>",
+    "Show only requests made during a step (until the next step starts)",
+  )
   .option("--format <format>", "Output format: table, json", "table")
   .addHelpText(
     "after",
@@ -335,14 +348,17 @@ program
  EXAMPLES:
    pwtrace network trace.zip
    pwtrace network trace.zip --failed
+   pwtrace network trace.zip --step 4
    pwtrace network trace.zip --format json
  
  OUTPUT:
-    Method | URL                                    | Status | Duration
-   ───────────────────────────────────────────────────────────────────
-    GET    | https://example.com/api/users          | 200    | 72ms
-    POST   | https://example.com/api/login          | 401    | 238ms
-    GET    | https://example.com/styles.css         | 200    | 17ms
+    Time  | Step | Method | URL                           | Status | Duration
+   ──────────────────────────────────────────────────────────────────────────
+    1.44s | 4    | GET    | https://example.com/login     | 200    | 72ms
+    1.47s | 4    | GET    | https://example.com/app.css   | 200    | 17ms
+    1.61s | 8    | POST   | https://example.com/api/login | 401 ✗  | 238ms
+
+ Step is the step running when the request started.
  
  USE CASES:
    API failures?          Use --failed to see only errors

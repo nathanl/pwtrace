@@ -16,15 +16,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `network --failed` shows the failure reason for requests that got no response (e.g. `net::ERR_CONNECTION_REFUSED`) and text response bodies (also as `failure` and `response_body` in JSON)
 - Traces with several pages (tabs): `show` adds a "Tab" column, `step` shows the step's tab, and JSON output has a `tab` field
 - `screenshot --all-pages` lists screenshots from every tab
+- `network` shows each request's start time and the step (and tab) it was made during, sorted by start time; `--step N` shows requests from one step. JSON output has `time_ms`, `step` and `tab`
+- `show` targets are more informative: locators in test syntax (e.g. `getByRole('button', { name: 'Save' })` instead of `internal:role=button[name="Save"i]`), `fill` values, `press` keys, `waitForTimeout` durations, `waitForFunction` expressions and `waitForURL` patterns. Playwright's internal `__waitInfo__` step is shown as `waitForNavigation`. JSON output keeps the raw `selector`
+- `step` shows "Locator" (readable form of the selector) and "Value" (text entered by `fill`/`type`) lines; JSON `params` has `locator` and `value`
+- `step` lists failed requests made during the step ("Failed Requests"; `failed_requests` in JSON)
+- `dom --selector` supports any CSS selector (attribute selectors, combinators, selector lists, pseudo-classes) and `:contains("text")`, using `css-select`. Previously anything but a tag, `#id` or `.class` silently matched nothing; invalid selectors now exit 1 with an error
 - `dom` shows iframe contents inside their `<iframe>` elements, and `--selector`/`--interactive` search them
 - `dom` shows live form state (typed values, checked boxes, selected options) instead of the original HTML attributes
+- `console --level debug` shows `console.debug` messages. The default level (`info`) hides them, and now says how many it hid
 
 ### Fixed
 
+- `console` silently dropped `console.debug` messages at every level, so `summary` counted messages that `console` never showed. Failed `console.assert` calls now count as errors in both
 - In traces with several tabs, `step` and `screenshot --list` showed screenshots from other tabs as if they belonged to the step; they now use the step's own tab
 - `console --step` and `step`'s console errors now cover the step's own time span (until the next step starts) instead of ±1 second around its start, which missed late errors and included unrelated earlier ones. In traces with several tabs, they only include the step's own tab. `step` shows each error's time relative to the step's start
 - Source locations now point to each call's own line in the test, read from the trace's `trace.stacks`. Previously calls outside a test step showed "(Not captured)" and calls inside one showed the step's line
-- **Security**: `dom` redacts password field values, which become visible now that live form values are shown
+- **Security**: password field values are redacted everywhere they now appear: `dom` live form values, `show`/`step` fill values, and typed text in `step`'s call log
 - **Security**: `network` now actually redacts sensitive headers (Authorization, Cookie, Set-Cookie, etc.). Playwright stores headers as `{ name, value }` lists, which the redaction never handled, so their values were printed in full
 - `dom`: snapshots that reference parts of earlier snapshots are now resolved into the full DOM. Previously these were treated as empty (falling back to a different phase, e.g. showing the "after" DOM when "before" was requested) or rendered with parts of the page missing
 - `step` now shows the screenshot taken before the step; a time-unit mismatch meant it never did
@@ -40,11 +47,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `screenshot --binary` and `--base64`: warnings about suspicious image sizes now go to stderr instead of corrupting the image data on stdout
 - A zip with no `trace.trace` entry is now reported as "missing trace.trace" instead of "trace.trace is empty"
 - `network`: a malformed `trace.network` now gives a clear error instead of a stack trace
+- `network --format json` printed plain text instead of `[]` when no requests matched
 - `--help` now links to the correct GitHub repository
 
 ### Changed
 
 - **BREAKING**: Requires Node.js 22.12 or later (Node 18 and 20 are end-of-life)
+- New runtime dependencies: `css-select` and `domhandler` (for `dom --selector`)
 - Updated dependencies: commander 15, adm-zip 0.6; dev: Playwright 1.65, mocha 12, chai 6.3, prettier 3.10
 - Extra positional arguments are now rejected (e.g. `pwtrace show trace.zip extra`)
 - **BREAKING**: The global `--max-size` flag is renamed to `--max-total`, matching the README and the `PWTRACE_MAX_TOTAL_UNCOMPRESSED` environment variable (`--max-size` never worked)

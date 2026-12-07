@@ -1,0 +1,157 @@
+// Behaviour that the recorded fixtures don't exercise, using small
+// synthetic traces
+const { expect } = require("chai");
+const { spawnSync } = require("child_process");
+const path = require("path");
+const fs = require("fs");
+const os = require("os");
+const AdmZip = require("adm-zip");
+
+const ROOT = path.join(__dirname, "..");
+const LOGIN = path.join(__dirname, "fixtures", "local-login.zip");
+
+function cli(...args) {
+  const res = spawnSync(
+    process.execPath,
+    [path.join(ROOT, "bin/cli.js"), ...args],
+    { cwd: ROOT, encoding: "utf8" },
+  );
+  return { code: res.status, stdout: res.stdout, stderr: res.stderr };
+}
+
+describe("Edge cases", () => {
+  let tmpDir;
+  before(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "pwtrace-edge-"));
+  });
+  after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+
+  // Zip with the given trace.trace events and extra files
+  function makeTrace(name, events, files = {}) {
+    const file = path.join(tmpDir, `${name}.zip`);
+    const zip = new AdmZip();
+    const all = [
+      { version: 10, type: "context-options", wallTime: 0, monotonicTime: 0 },
+      ...events,
+    ];
+    zip.addFile(
+      "trace.trace",
+      Buffer.from(all.map((e) => JSON.stringify(e)).join("\n")),
+    );
+    for (const [entry, content] of Object.entries(files)) {
+      zip.addFile(entry, Buffer.from(content));
+    }
+    zip.writeZip(file);
+    return file;
+  }
+
+  const click = (callId, start, end, extra = {}) => [
+    {
+      type: "before",
+      callId,
+      startTime: start,
+      method: "click",
+      params: { selector: "#b" },
+      ...extra,
+    },
+    { type: "after", callId, endTime: end },
+  ];
+
+  it("step shows only the last 30 call log lines", () => {
+    const log = Array.from({ length: 40 }, (_, i) => ({
+      type: "log",
+      callId: "c@1",
+      time: 10 + i,
+      message: `line ${i + 1}`,
+    }));
+    const file = makeTrace("long-log", [...click("c@1", 10, 60), ...log]);
+    const text = cli("step", file, "1").stdout;
+    expect(text).to.include("... 10 earlier lines omitted");
+    expect(text).to.include("line 11\n");
+    expect(text).to.not.include("line 10\n");
+    expect(text).to.include("line 40");
+    // JSON has the full log
+    const out = JSON.parse(cli("step", file, "1", "--format", "json").stdout);
+    expect(out.call_log).to.have.length(40);
+  });
+
+  it("warns and continues when trace.stacks is unreadable", () => {
+    const file = makeTrace("bad-stacks", click("c@1", 10, 20), {
+      "trace.stacks": "{not json",
+    });
+    const res = cli("show", file);
+    expect(res.code).to.equal(0);
+    expect(res.stderr).to.include("could not parse trace.stacks");
+    expect(res.stdout).to.include("(Not captured)");
+  });
+
+  it("network --format json prints [] when nothing matches", () => {
+    const res = cli("network", LOGIN, "--step", "2", "--format", "json");
+    expect(res.code).to.equal(0);
+    expect(JSON.parse(res.stdout)).to.deep.equal([]);
+  });
+
+  it("summary text shows the page error count", () => {
+    expect(cli("summary", LOGIN).stdout).to.match(
+      /Page errors: +1 uncaught \(see: pwtrace console <trace> --level error\)/,
+    );
+  });
+
+  it("summary text omits the page error line when there are none", () => {
+    const file = makeTrace("no-errors", click("c@1", 10, 20));
+    expect(cli("summary", file).stdout).to.not.include("Page errors");
+  });
+  describe("console levels", () => {
+    const msg = (messageType, text, time) => ({
+      type: "console",
+      messageType,
+      text,
+      time,
+    });
+    let file;
+    before(() => {
+      file = makeTrace("console-levels", [
+        ...click("c@1", 10, 100),
+        msg("log", "a log", 20),
+        msg("debug", "a debug", 21),
+        msg("table", "a table", 22),
+        msg("warning", "a warning", 23),
+        msg("assert", "an assert", 24),
+      ]);
+    });
+
+    it("hides debug messages by default and says so", () => {
+      const text = cli("console", file).stdout;
+      expect(text).to.include("a log");
+      expect(text).to.include("a table");
+      expect(text).to.not.include("a debug");
+      expect(text).to.include("(1 debug message hidden; see --level debug)");
+    });
+
+    it("--level debug shows everything", () => {
+      const out = JSON.parse(
+        cli("console", file, "--level", "debug", "--format", "json").stdout,
+      );
+      expect(out.map((m) => m.text)).to.deep.equal([
+        "a log",
+        "a debug",
+        "a table",
+        "a warning",
+        "an assert",
+      ]);
+    });
+
+    it("--level error includes failed asserts, without a hidden note", () => {
+      const text = cli("console", file, "--level", "error").stdout;
+      expect(text).to.include("an assert");
+      expect(text).to.not.include("a warning");
+      expect(text).to.not.include("hidden");
+    });
+
+    it("summary counts failed asserts as errors", () => {
+      expect(cli("summary", file).stdout).to.include(
+        "5 messages (1 errors, 1 warnings, 1 logs, 2 other)",
+      );
+    });
+  });
+});

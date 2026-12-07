@@ -7,7 +7,6 @@
 - Fixtures recorded from github.com contain real session cookies (redacted in output now, but still in the repo).
 - The published npm package includes `CLAUDE.md` and `RELEASING.md`, which users don't need.
 - `test/table.test.js` uses `node:test` while everything else uses mocha, so `npm test` prints two sets of results.
-- `lib/dom.js` exports `findNodeBySelector` and `matchesSelector`, which nothing uses (see also [dom-selector-support.md](dom-selector-support.md)).
 
 ## Proposed approach
 
@@ -15,7 +14,6 @@
 - Replace the live-site recorders with offline ones like `test/record-local-login.js`, and re-record the fixtures that tests depend on. Make every recorder write only to `test/fixtures/` with a clear name.
 - Add `CLAUDE.md` and `RELEASING.md` to `.npmignore` (or switch to a `files` allowlist in `package.json`: `bin/`, `lib/`).
 - Convert `test/table.test.js` to mocha.
-- Remove unused exports.
 
 ## Done when
 

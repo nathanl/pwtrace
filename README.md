@@ -99,6 +99,8 @@ Duration: 3.9s | Actions: 12 | Result: FAILED
  12 | ✗      | click              | button#does-not-exist | 2.0s     | Click non-existent button         | homepage_test.ts:25 | Timeout 2000ms exceeded.
 ```
 
+The Target column shows what each action acted on and its key argument: typed values for `fill` (`<redacted>` for password fields), the key for `press`, the wait time for `waitForTimeout`, the URL pattern for `waitForURL` (shown as `waitForNavigation`), and so on. Locators are shown the way you'd write them in a test, e.g. `getByRole('button', { name: 'Save' })`. Plain CSS selectors are shown as they are.
+
 When a trace has more than one page (tab), a "Tab" column shows which tab each step ran on (1 = the first page seen in the trace). Steps that don't belong to a page, like `newPage`, have no tab.
 
 Nested tracing groups are indented:
@@ -131,7 +133,8 @@ Source: /path/to/test/homepage_test.ts:25
 ════════════════════════════════════════════════════════════════
 Status:   FAILED (timeout)
 Duration: 5.0s
-Selector: button:has-text("Sign In")
+Locator:  getByRole('button', { name: 'Sign In' })
+Selector: internal:role=button[name="Sign In"i]
 
 Error:
   Timeout 5000ms exceeded.
@@ -147,7 +150,7 @@ Console Errors (during this step):
   [error] +0.12s  Uncaught TypeError: Cannot read properties of undefined (reading 'id')
 ```
 
-**Note:** The Call Log is Playwright's own log for the action. For a timeout it usually says why: no element matched, several matched, or the element was disabled, hidden or covered. Console errors (including uncaught page errors) are those logged during the step: from when it started until the next step started, so errors that show up after an action finishes still count. The time shown is relative to the step's start. In traces with several tabs, only messages from the step's own tab are shown.
+**Note:** "Locator" is the readable form of Playwright's internal "Selector" (shown only when they differ). For `fill` and `type`, a "Value" line shows the text entered; values typed into password fields are shown as `<redacted>`, here and in the call log. The Call Log is Playwright's own log for the action. For a timeout it usually says why: no element matched, several matched, or the element was disabled, hidden or covered. Failed requests (HTTP errors or no response) made during the step are listed too. Console errors (including uncaught page errors) are those logged during the step: from when it started until the next step started, so errors that show up after an action finishes still count. The time shown is relative to the step's start. In traces with several tabs, only messages from the step's own tab are shown.
 
 In traces with several tabs, `step` shows which tab the step ran on, and its screenshot comes from that tab. Test Step context is shown when available (from `tracingGroup` annotations). Source displays the full file path of the call when the trace has source information (see [`show`](#show-tracefile---overview-default-command)).
 
@@ -190,7 +193,7 @@ Uncaught page errors (exceptions and unhandled promise rejections) are included 
 
 **Options:**
 
-- `--level <level>` - Filter by level: `error`, `warning`, `info` (default: `info`)
+- `--level <level>` - Minimum level to show: `error`, `warning`, `info`, `debug` (default: `info`). `error` includes failed `console.assert` calls; `info` includes every message type except `debug` (`log`, `dir`, `table`, `trace`, ...). At the default level, the output says how many debug messages were hidden
 - `--step <number>` - Show console output logged during a specific step: from its start until the next step starts (in traces with several tabs, the next step on the same tab, and only that tab's messages). The last step includes messages up to 1 second after the trace ends
 - `--format <format>` - Output format: `text`, `json` (default: `text`)
 
@@ -226,6 +229,9 @@ pwtrace dom trace.zip --step 4 --selector button
 
 # Check if a specific ID exists
 pwtrace dom trace.zip --step 4 --selector "#submit-btn"
+
+# Any CSS selector, plus :contains() for text
+pwtrace dom trace.zip --step 4 --selector 'form button:contains("Sign in")'
 
 # Show raw unprocessed DOM
 pwtrace dom trace.zip --step 4 --raw
@@ -263,7 +269,7 @@ URL: https://github.com/
 - `--action` - Show DOM during the action (matches Playwright GUI "Action" tab)
 - `--after` - Show DOM after the action completes
 - `--interactive` - Show only interactive elements (buttons, inputs, links, etc.)
-- `--selector <selector>` - Filter elements by CSS selector (tag, #id, .class)
+- `--selector <selector>` - Find elements by CSS selector, e.g. `button`, `#submit`, `form > input[type=email]`, `a[href*=login]`. Also supports `:contains("text")` to match by text
 - `--raw` - Show full DOM without simplification
 - `--format <format>` - Output format: `text`, `json` (default: `text`)
 
@@ -359,32 +365,36 @@ pwtrace network trace.zip
 
 # Show only failed requests, with failure reason and response body
 pwtrace network trace.zip --failed
+
+# Requests made during step 4
+pwtrace network trace.zip --step 4
 ```
 
 Output:
 
 ```
- Method | URL                                                                       | Status | Duration
-────────────────────────────────────────────────────────────────────────────────────────────────────────
- GET    | https://github.githubassets.com/assets/light-ed267010f0fd.css             | 200    | 72ms
- GET    | https://github.com/                                                       | 200    | 238ms
- GET    | https://github.githubassets.com/assets/site-e3c639cd34b8.css              | 200    | 17ms
- GET    | https://github.githubassets.com/assets/primer-primitives-44fb318796c9.css | 200    | 25ms
- GET    | https://github.githubassets.com/assets/github-e1e3b6ab1f72.css            | 200    | 28ms
+ Time  | Step | Method | URL                              | Status | Duration
+──────────────────────────────────────────────────────────────────────────────
+ 1.44s | 4    | GET    | http://localhost:3000/login      | 200    | 6ms
+ 1.47s | 4    | GET    | http://localhost:3000/app.css    | 200    | 2ms
+ 1.61s | 8    | POST   | http://localhost:3000/api/login  | 401 ✗  | 2ms
 ```
+
+Requests are sorted by start time (seconds since the trace started). "Step" is the step that was running when the request started (see `console --step` for how step time spans work). With several tabs, a "Tab" column is added.
 
 With `--failed`:
 
 ```
-POST http://localhost:3000/api/login → 401 ✗ (12ms)
+POST http://localhost:3000/api/login → 401 ✗ (12ms; at 1.61s, step 8)
   Response: {"error":"bad credentials"}
 
-GET http://localhost:1/ → ✗ net::ERR_CONNECTION_REFUSED (3ms)
+GET http://localhost:1/ → ✗ net::ERR_CONNECTION_REFUSED (3ms; at 1.61s, step 9)
 ```
 
 **Options:**
 
 - `--failed` - Show only failed requests: HTTP status >= 400, or no response at all (connection refused, DNS failure, aborted). Shows text response bodies; in JSON output as `response_body`
+- `--step <number>` - Show only requests made during a step
 - `--format <format>` - Output format: `table`, `json` (default: `table`)
 
 ## JSON Output

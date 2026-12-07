@@ -494,3 +494,70 @@ describe("iframes in dom", () => {
     );
   });
 });
+
+describe("dom --selector", () => {
+  const ids = (...selector) =>
+    json(
+      "dom",
+      V10_TRACE,
+      "--step",
+      "9",
+      "--after",
+      "--selector",
+      ...selector,
+    ).elements.map((e) => e.attrs.id || e.tag.toLowerCase());
+
+  it("supports full CSS selectors", () => {
+    expect(ids("form > button")).to.deep.equal(["submit"]);
+    expect(ids("a[href]")).to.deep.equal(["a"]);
+    expect(ids("input[type=password], #email")).to.deep.equal([
+      "email",
+      "password",
+    ]);
+    expect(ids('button:contains("Sign")')).to.deep.equal(["submit"]);
+    expect(ids("H1")).to.deep.equal(["h1"]);
+  });
+
+  it("matches live form values but not redacted passwords", () => {
+    expect(ids('input[value="a@b.c"]')).to.deep.equal(["email"]);
+    expect(ids('input[value="pw"]')).to.deep.equal([]);
+  });
+
+  it("rejects invalid selectors with exit 1", () => {
+    const res = cli("dom", V10_TRACE, "--step", "9", "--selector", "div >>>");
+    expect(res.code).to.equal(1);
+    expect(res.stderr).to.include('Invalid CSS selector "div >>>"');
+  });
+});
+
+describe("Network requests and steps", () => {
+  const MULTI = path.join(__dirname, "fixtures", "multi-page.zip");
+
+  it("shows each request's time, step and tab", () => {
+    const out = json("network", MULTI);
+    const save = out.find((r) => r.url.endsWith("/api/save"));
+    expect(save).to.include({ status: 500, step: 8, tab: 2 });
+    expect(save.time_ms).to.be.a("number");
+    const times = out.map((r) => r.time_ms);
+    expect(times).to.deep.equal([...times].sort((a, b) => a - b));
+    expect(cli("network", MULTI).stdout).to.match(/Time\s+\| Step \| Tab \|/);
+  });
+
+  it("filters by --step", () => {
+    const out = json("network", V10_TRACE, "--step", "8");
+    expect(out.map((r) => r.status)).to.deep.equal([401]);
+    expect(
+      cli("network", V10_TRACE, "--step", "4", "--failed").stdout,
+    ).to.include("No failed requests found for step 4");
+    expect(cli("network", V10_TRACE, "--step", "99").code).to.equal(3);
+  });
+
+  it("step lists failed requests made during it", () => {
+    const out = json("step", V10_TRACE, "8");
+    expect(out.failed_requests).to.have.length(1);
+    expect(out.failed_requests[0]).to.include({ method: "POST", status: 401 });
+    expect(cli("step", V10_TRACE, "8").stdout).to.match(
+      /Failed Requests \(during this step\):\n {2}POST http:\/\/127\.0\.0\.1:\d+\/api\/login → 401 ✗/,
+    );
+  });
+});

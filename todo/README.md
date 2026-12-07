@@ -4,9 +4,6 @@ Stories for known problems and improvements, mostly from hands-on testing before
 
 Ordered roughly by value for LLM debugging:
 
-1. [`dom --selector` silently supports only tag, #id, .class](dom-selector-support.md)
-1. [Correlate network requests with steps and pages](network-step-correlation.md)
-1. [`show` targets hide useful details](show-target-details.md)
 1. [Reduce noise in `dom` and call log output](output-noise.md)
 1. [Reject invalid and conflicting flags](flag-validation.md)
 1. [`screenshot --output` silently writes to a temp dir](screenshot-output-dir.md)
