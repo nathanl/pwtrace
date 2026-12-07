@@ -307,6 +307,55 @@ describe("compare", () => {
     });
   });
 
+  describe("steps that differ only in quoted text", () => {
+    const button = (name, label, api) =>
+      makeTrace(
+        name,
+        call(10, 20, "click", {
+          selector: `internal:role=button[name="${label}"i]`,
+        }),
+        [[`https://app.test/api/${api}`, 15, 200]],
+      );
+
+    it("aren't matched when the text doesn't look generated", () => {
+      const a = button("add-x", "Add X", "x");
+      const b = button("add-y", "Add Y", "y");
+      const out = JSON.parse(cli("compare", a, b, "--format", "json").stdout);
+      expect(out.steps).to.deep.equal({
+        matched: 0,
+        only_in_a: 1,
+        only_in_b: 1,
+        with_different_values: 0,
+      });
+      const text = cli("compare", a, b).stdout;
+      expect(text).to.include("First difference:");
+      // B passed, so A's list isn't cut at B's failure
+      expect(text).to.include(
+        "Only in A (responses and failed requests):\n  GET https://app.test/api/x → 200",
+      );
+    });
+
+    it("are matched, and listed, when it does", () => {
+      const a = button("place-a", "Alpha Town 14562", "x");
+      const b = button("place-b", "Beta 16834", "x");
+      const out = JSON.parse(cli("compare", a, b, "--format", "json").stdout);
+      expect(out.steps.with_different_values).to.equal(1);
+      expect(out.different_values).to.have.length(1);
+      expect(out.different_values[0]).to.include({
+        a: "1",
+        b: "1",
+        similar: true,
+      });
+      const text = cli("compare", a, b).stdout;
+      expect(text).to.include(
+        "The runs did the same steps, with the same results, but 1 differ in values that look generated each run (≈):",
+      );
+      expect(text).to.match(
+        /^ 1 +\| ✓ click getByRole\('button', \{ name: 'Alpha Town 14562' \}\) .*\| ≈ 1 +\|/m,
+      );
+    });
+  });
+
   it("says when two runs did the same", () => {
     const pass = path.join(FIXTURES, "local-login-pass.zip");
     const text = cli("compare", pass, pass).stdout;

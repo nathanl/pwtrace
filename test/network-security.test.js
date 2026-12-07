@@ -67,6 +67,9 @@ describe("urlPattern", () => {
     expect(urlPattern("https://api.test/f/0123456789abcdef0123")).to.equal(
       "https://api.test/f/*",
     );
+    expect(urlPattern("https://api.test/i/AB12CD3456789Q12/new")).to.equal(
+      "https://api.test/i/*/new",
+    );
     expect(urlPattern("https://api.test/f/photo-v2.png")).to.equal(
       "https://api.test/f/photo-v2.png",
     );

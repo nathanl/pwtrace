@@ -461,7 +461,7 @@ GET http://localhost:1/ → ✗ net::ERR_CONNECTION_REFUSED (3ms; at 1.61s, step
 Note: net::ERR_ABORTED: the browser cancelled the request, usually because the page navigated or closed. It's rarely the cause of a failure.
 ```
 
-Repeated failures are listed once, with a count, the range of their durations, when the first was made and the steps they were made during. Failures repeat when they have the same method, result and response, and the same URL but for IDs in its path (UUIDs, numbers, long hex or random-looking tokens) and its query: requests for different uploaded files, say, go together. The URL is shown in full if they all had the same one, and otherwise with `*` for the IDs and `?…` for the query.
+Repeated failures are listed once, with a count, the range of their durations, when the first was made and the steps they were made during. Failures repeat when they have the same method, result and response, and the same URL but for IDs in its path (UUIDs, numbers, long hex, random-looking tokens, or 10+ letters and digits with several digits) and its query: requests for different uploaded files, say, go together. The URL is shown in full if they all had the same one, and otherwise with `*` for the IDs and `?…` for the query.
 
 **Options:**
 
@@ -542,7 +542,7 @@ Timing (waiting steps that took 2× as long and 200ms+ more):
   expect #status to.have.text: A step 5 100ms, B step 7 2.0s
 ```
 
-Step numbers differ between runs (a check retried until it passes runs a different number of times), so steps are matched by what they did: their test step, action, and locator or URL. Typed values, ports, queries and values that change from run to run (emails, UUIDs, long numbers, random tokens, in URLs and in test step titles such as `Log in as user_123@example.com`) are ignored. Repeats in a row count as one, shown with a count (`×3`). Steps at the same point that differ only in quoted text, such as a link named with data generated each run (`getByRole('link', { name: 'Alpha Town 14562' })` against `'Beta 16834'`), are matched too, marked `≈`. Then:
+Step numbers differ between runs (a check retried until it passes runs a different number of times), so steps are matched by what they did: their test step, action, and locator or URL. Typed values, ports, queries and values that change from run to run (emails, UUIDs, long numbers, random tokens, in URLs and in test step titles such as `Log in as user_123@example.com`) are ignored. Repeats in a row count as one, shown with a count (`×3`). Steps at the same point that differ only in quoted text that looks generated each run (with a number of 3 or more digits), such as a link named `'Alpha Town 14562'` in one run and `'Beta 16834'` in the other, are matched too, marked `≈`. Text that differs otherwise, e.g. buttons labelled `'Add X'` and `'Add Y'`, makes them different steps. When the runs otherwise did the same, the `≈` pairs are listed. Then:
 
 - **First difference**: the first step only one run did, or that passed in one and failed in the other, with the steps around it.
 - **Outcome differs**: the first matched step that passed in one run and failed in the other, with how long it took in each and how much of its timeout that was. A step that passed with little to spare in A and timed out in B points to a timing threshold rather than a change of order.
@@ -553,7 +553,7 @@ Step numbers differ between runs (a check retried until it passes runs a differe
 
 Sections with nothing to report are left out. For a closer look, use `step`, `dom` and `network` on each trace with the step numbers shown. A step that passed close to its timeout in the passing run is a likely cause too: see [Close to timeout](#close-to-timeout).
 
-JSON has `a` and `b` (file, result, duration, actions), `steps` (counts, including `with_different_values`), `first_difference` (its row and the rows around it, each with `similar`), `outcome_differs`, `order_changed`, `different_result`, `only_in_a`, `only_in_b` and `timing`.
+JSON has `a` and `b` (file, result, duration, actions), `steps` (counts, including `with_different_values`), `different_values` (the `≈` pairs), `first_difference` (its row and the rows around it, each with `similar`), `outcome_differs`, `order_changed`, `different_result`, `only_in_a`, `only_in_b` and `timing`.
 
 **Options:**
 

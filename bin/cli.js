@@ -555,7 +555,9 @@ program
  queries, and emails, IDs and tokens in URLs and step titles are
  ignored. Repeats in a row, e.g. a check retried until it passes, count
  as one ("×3"). Steps at the same point that differ only in quoted text
- (e.g. a link named with generated data) are matched too, marked "≈".
+ that looks generated (with a 3+ digit number, e.g. 'Alpha Town 14562'
+ and 'Beta 16834') are matched too, marked "≈"; 'Add X' and 'Add Y'
+ are different steps.
 
  The sections, each shown only when it has something to say:
    First difference   The first step only one run did, or that passed in
