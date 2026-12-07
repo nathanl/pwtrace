@@ -46,6 +46,17 @@ describe("Trace format v10 (Playwright 1.65)", () => {
     expect(out.actions[9].status).to.equal("failed");
   });
 
+  it("uses each call's own source line from trace.stacks", () => {
+    const out = json("show", V10_TRACE);
+    const lines = out.actions.map((a) => a.source && a.source.line);
+    // newPage, 3 group calls, goto, fill, fill, click, waitForSelector, click:
+    // consecutive lines of the recorder, except groupEnd() calls in between
+    expect(out.actions[0].source).to.not.equal(null);
+    expect(out.actions[9].source).to.not.equal(null);
+    expect(new Set(lines).size).to.equal(lines.length);
+    expect(lines[5] + 1).to.equal(lines[6]); // fill, fill on adjacent lines
+  });
+
   it("counts screencast frames stored under screencast/", () => {
     const out = json("summary", V10_TRACE);
     expect(out.screenshots).to.be.greaterThan(0);
@@ -141,6 +152,14 @@ describe("Trace format v10 (Playwright 1.65)", () => {
 });
 
 describe("Trace format v8 (Playwright 1.57)", () => {
+  it("reads per-call source lines from numeric trace.stacks keys", () => {
+    // Older traces key trace.stacks by number (6 means callId "call@6")
+    const out = json("show", V8_TRACE);
+    expect(out.actions.map((a) => a.source && a.source.line)).to.deep.equal([
+      10, 12, 15, 17, 20,
+    ]);
+  });
+
   it("does not count page images as screenshots", () => {
     const trace = new Trace(V8_TRACE).load();
     const shots = trace.getScreenshots();
@@ -339,5 +358,139 @@ describe("Corrupt traces", () => {
     expect(
       res.stderr.match(/Warning: skipped \d+ unparseable/g),
     ).to.have.length(1);
+  });
+});
+
+describe("Multi-tab traces", () => {
+  // See test/record-multi-page.js for the steps
+  const MULTI = path.join(__dirname, "fixtures", "multi-page.zip");
+
+  it("shows which tab each step ran on", () => {
+    const out = json("show", MULTI);
+    expect(out.actions.map((a) => a.tab)).to.deep.equal([
+      null,
+      1,
+      1,
+      1,
+      null,
+      2,
+      2,
+      2,
+      1,
+      1,
+    ]);
+    expect(cli("show", MULTI).stdout).to.match(/\| Tab \|/);
+  });
+
+  it("omits tabs for single-tab traces", () => {
+    expect(cli("show", V10_TRACE).stdout).to.not.match(/\| Tab \|/);
+    expect(json("show", V10_TRACE).actions[3].tab).to.equal(null);
+  });
+
+  it("step uses a screenshot from the step's own tab", () => {
+    const trace = new Trace(MULTI).load();
+    const tab1 = trace.getAction(10).pageId;
+    const out = json("step", MULTI, "10");
+    expect(out.tab).to.equal(1);
+    expect(out.screenshot).to.include(tab1);
+  });
+
+  it("screenshot --list shows only the step's tab unless --all-pages", () => {
+    const own = json("screenshot", MULTI, "--step", "10", "--list");
+    const all = json(
+      "screenshot",
+      MULTI,
+      "--step",
+      "10",
+      "--list",
+      "--all-pages",
+    );
+    expect(own.page_filtered).to.equal(true);
+    expect(own.screenshots.every((s) => s.tab === 1)).to.equal(true);
+    expect(all.screenshots.length).to.be.greaterThan(own.screenshots.length);
+    expect(new Set(all.screenshots.map((s) => s.tab))).to.deep.equal(
+      new Set([1, 2]),
+    );
+  });
+
+  it("--index uses the same numbering as --list", () => {
+    const own = json("screenshot", MULTI, "--step", "10", "--list");
+    const last = own.screenshots.length;
+    const res = spawnSync(
+      process.execPath,
+      [
+        "bin/cli.js",
+        "screenshot",
+        MULTI,
+        "--step",
+        "10",
+        "--index",
+        String(last),
+        "--binary",
+      ],
+      { cwd: ROOT },
+    );
+    expect(res.status).to.equal(0);
+    const trace = new Trace(MULTI).load();
+    const { screenshots } = trace.getScreenshotsForAction(trace.getAction(10));
+    const expected = trace.zip.getEntry(screenshots[last - 1].name).getData();
+    expect(Buffer.compare(res.stdout, expected)).to.equal(0);
+  });
+});
+
+describe("Console messages for a step", () => {
+  const MULTI = path.join(__dirname, "fixtures", "multi-page.zip");
+  const texts = (...args) => json("console", MULTI, ...args).map((m) => m.text);
+
+  it("attributes a delayed error to the step running when it was logged", () => {
+    // Step 3 clicks a button that logs an error 1.5s later, during step 4
+    expect(texts("--step", "3")).to.deep.equal([]);
+    expect(texts("--step", "4")).to.deep.equal(["delayed error after click"]);
+    expect(texts("--step", "2")).to.deep.equal([]);
+  });
+
+  it("uses the next step on the same tab in multi-tab traces", () => {
+    // Step 8 (tab 2) triggers a 500 that's logged after step 9 (tab 1) starts
+    const step8 = texts("--step", "8");
+    expect(step8).to.have.length(1);
+    expect(step8[0]).to.include("status of 500");
+    expect(texts("--step", "9")).to.deep.equal([]);
+  });
+
+  it("step shows console errors with time since the step started", () => {
+    const res = cli("step", MULTI, "4");
+    expect(res.stdout).to.match(
+      /Console Errors \(during this step\):\n {2}\[error\] \+1\.\d\ds {2}delayed error after click/,
+    );
+  });
+});
+
+describe("iframes in dom", () => {
+  const MULTI = path.join(__dirname, "fixtures", "multi-page.zip");
+
+  it("shows iframe contents with the frame's URL", () => {
+    const text = cli("dom", MULTI, "--step", "9").stdout;
+    expect(text).to.match(
+      /<iframe [^>]*src="http:\/\/127\.0\.0\.1:\d+\/frame"/,
+    );
+    expect(text).to.include('<p id="inframe">Inside the frame</p>');
+    expect(text).to.not.include("/snapshot/frame@");
+  });
+
+  it("finds elements inside iframes with --selector and --interactive", () => {
+    const after = cli(
+      "dom",
+      MULTI,
+      "--step",
+      "9",
+      "--after",
+      "--selector",
+      "#inframe-btn",
+    );
+    expect(after.stdout).to.include('Text: "Clicked"');
+    const interactive = json("dom", MULTI, "--step", "9", "--interactive");
+    expect(interactive.elements.map((e) => e.attrs.id)).to.include(
+      "inframe-btn",
+    );
   });
 });

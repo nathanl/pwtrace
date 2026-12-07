@@ -14,10 +14,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `console`, `step` and `summary` now include uncaught page errors (exceptions and unhandled promise rejections) as errors starting with "Uncaught". JSON console output has a `kind` field (`console` or `pageerror`); `summary` JSON has `console.page_errors`
 - `step` shows Playwright's call log for the action ("Call Log" section; `call_log` in JSON), which explains timeouts: no match, several matches, element disabled, hidden or covered
 - `network --failed` shows the failure reason for requests that got no response (e.g. `net::ERR_CONNECTION_REFUSED`) and text response bodies (also as `failure` and `response_body` in JSON)
+- Traces with several pages (tabs): `show` adds a "Tab" column, `step` shows the step's tab, and JSON output has a `tab` field
+- `screenshot --all-pages` lists screenshots from every tab
+- `dom` shows iframe contents inside their `<iframe>` elements, and `--selector`/`--interactive` search them
 - `dom` shows live form state (typed values, checked boxes, selected options) instead of the original HTML attributes
 
 ### Fixed
 
+- In traces with several tabs, `step` and `screenshot --list` showed screenshots from other tabs as if they belonged to the step; they now use the step's own tab
+- `console --step` and `step`'s console errors now cover the step's own time span (until the next step starts) instead of ±1 second around its start, which missed late errors and included unrelated earlier ones. In traces with several tabs, they only include the step's own tab. `step` shows each error's time relative to the step's start
+- Source locations now point to each call's own line in the test, read from the trace's `trace.stacks`. Previously calls outside a test step showed "(Not captured)" and calls inside one showed the step's line
 - **Security**: `dom` redacts password field values, which become visible now that live form values are shown
 - **Security**: `network` now actually redacts sensitive headers (Authorization, Cookie, Set-Cookie, etc.). Playwright stores headers as `{ name, value }` lists, which the redaction never handled, so their values were printed in full
 - `dom`: snapshots that reference parts of earlier snapshots are now resolved into the full DOM. Previously these were treated as empty (falling back to a different phase, e.g. showing the "after" DOM when "before" was requested) or rendered with parts of the page missing

@@ -78,7 +78,7 @@ Duration: 2.3s | Actions: 4 | Result: FAILED
 
 When your tests include step metadata using `tracingGroup`, an additional "Test Step" column appears automatically, grouping related actions. Steps are 1-indexed. Actions include user operations (click, fill, goto) and selected internal events (e.g., evaluateExpression) as recorded by the Playwright trace.
 
-When test steps include source location annotations (stack traces), the "Source" column displays the originating file and line number in your test code (e.g., `folders_test.exs:99`). The Source column is always present; when source annotations are not captured in the trace, it displays "(Not captured)" to indicate the feature is available.
+The "Source" column shows the file and line in your test code that made each call (e.g., `login.spec.ts:42`). It comes from the trace's `trace.stacks` file, which Playwright writes when tracing with `sources: true` (the Playwright test runner does this by default). For traces without it, pwtrace falls back to the source location of the enclosing test step, if recorded. Otherwise it shows "(Not captured)".
 
 ```
 Duration: 3.9s | Actions: 12 | Result: FAILED
@@ -98,6 +98,8 @@ Duration: 3.9s | Actions: 12 | Result: FAILED
  11 | ✓      | evaluateExpression |                       | 1ms      | Click non-existent button         | homepage_test.ts:25 |
  12 | ✗      | click              | button#does-not-exist | 2.0s     | Click non-existent button         | homepage_test.ts:25 | Timeout 2000ms exceeded.
 ```
+
+When a trace has more than one page (tab), a "Tab" column shows which tab each step ran on (1 = the first page seen in the trace). Steps that don't belong to a page, like `newPage`, have no tab.
 
 Nested tracing groups are indented:
 
@@ -141,13 +143,13 @@ Call Log:
     waiting for element to be visible, enabled and stable
     element is not enabled
 
-Console Errors (around this step):
-  [error] Uncaught TypeError: Cannot read properties of undefined (reading 'id')
+Console Errors (during this step):
+  [error] +0.12s  Uncaught TypeError: Cannot read properties of undefined (reading 'id')
 ```
 
-**Note:** The Call Log is Playwright's own log for the action. For a timeout it usually says why: no element matched, several matched, or the element was disabled, hidden or covered. Console errors (including uncaught page errors) are those logged within 1 second of the step's start.
+**Note:** The Call Log is Playwright's own log for the action. For a timeout it usually says why: no element matched, several matched, or the element was disabled, hidden or covered. Console errors (including uncaught page errors) are those logged during the step: from when it started until the next step started, so errors that show up after an action finishes still count. The time shown is relative to the step's start. In traces with several tabs, only messages from the step's own tab are shown.
 
-Test Step context is shown when available (from `tracingGroup` annotations). Source displays the full file path when source annotations are present in the trace.
+In traces with several tabs, `step` shows which tab the step ran on, and its screenshot comes from that tab. Test Step context is shown when available (from `tracingGroup` annotations). Source displays the full file path of the call when the trace has source information (see [`show`](#show-tracefile---overview-default-command)).
 
 ### `summary <tracefile>` - Quick stats
 
@@ -189,7 +191,7 @@ Uncaught page errors (exceptions and unhandled promise rejections) are included 
 **Options:**
 
 - `--level <level>` - Filter by level: `error`, `warning`, `info` (default: `info`)
-- `--step <number>` - Show console output within 1 second of a specific step's start
+- `--step <number>` - Show console output logged during a specific step: from its start until the next step starts (in traces with several tabs, the next step on the same tab, and only that tab's messages). The last step includes messages up to 1 second after the trace ends
 - `--format <format>` - Output format: `text`, `json` (default: `text`)
 
 ### `dom <tracefile>` - Show DOM state at a step
@@ -267,6 +269,8 @@ URL: https://github.com/
 
 **Note:** The `--action` and `--after` flags are mutually exclusive. Playwright stores many snapshots as references to parts of earlier snapshots; these are resolved into the full DOM. When a step has no snapshot for the requested phase, the tool falls back to another phase of the same step (or the nearest snapshot in time) and displays a note. "Interactive" includes buttons, inputs (except `type="hidden"`), selects, textareas, links with `href`, and elements with common clickable ARIA roles (button, link, checkbox, tab, menuitem, etc.).
 
+iframe contents are shown inside their `<iframe>` element (with `src` set to the frame's URL), and `--selector` and `--interactive` search them too.
+
 Form fields show their live state when the snapshot was taken (typed values, checked boxes, selected options), not just the HTML attributes. Password field values are shown as `<redacted>`.
 
 ### `screenshot <tracefile>` - Extract screenshots
@@ -307,6 +311,7 @@ pwtrace screenshot trace.zip --step 4 --list --format json
 - `--output <dir>` - Output directory for extracted screenshots (default: current directory)
 - `--base64` - Output base64-encoded data URI instead of saving file
 - `--binary` - Output raw JPEG bytes to stdout (for piping, e.g. `> step4.jpg`)
+- `--all-pages` - In traces with several tabs, include screenshots from all tabs. By default only the step's own tab is listed, and `--index` numbers refer to that list
 - `--format <format>` - Format for `--list` mode: `text`, `json` (default: `text`)
 
 **Why this approach?**

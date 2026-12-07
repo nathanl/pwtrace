@@ -105,8 +105,10 @@ program
     4 | ✗      | click  | "Sign In"       | 5000ms   | (Not captured) | Timeout 5000ms exceeded.
  
  NOTES:
-   - "Source" column shows test source file:line when available in trace
+   - "Source" shows the test file:line that made each call, when the trace
+     has source info (recorded with tracing option sources: true)
    - Shows "(Not captured)" when source info is not available
+   - "Tab" column appears when the trace has more than one page
 `,
   )
   .action(run(showCommand));
@@ -164,8 +166,8 @@ program
        locator resolved to <button disabled type="submit">Sign In</button>
        element is not enabled
 
-   Console Errors (around this step):
-     [error] Cannot read property 'id' of undefined
+   Console Errors (during this step):
+     [error] +0.12s  Cannot read property 'id' of undefined
  
  TIP:
    Use 'pwtrace show' to see all step numbers, then drill into specific steps
@@ -182,7 +184,7 @@ program
   .option("--level <level>", "Filter by level: error, warning, info", "info")
   .option(
     "--step <number>",
-    "Show console messages within 1s of a specific step's start",
+    "Show messages logged during a step (until the next step starts)",
   )
   .option("--format <format>", "Output format: text, json", "text")
   .addHelpText(
@@ -279,6 +281,10 @@ program
   .option("--output <dir>", "Output directory (default: current directory)")
   .option("--base64", "Output base64-encoded image data instead of saving file")
   .option("--binary", "Output raw binary image data to stdout (for piping)")
+  .option(
+    "--all-pages",
+    "Include screenshots from all tabs (default: only the step's tab)",
+  )
   .addHelpText(
     "after",
     `
@@ -309,6 +315,8 @@ program
    - Must specify either --list or --index (not both)
    - --base64 and --binary only work with --index
    - Use --list first to see available screenshots and their timing
+   - With several tabs, only the step's tab is listed; add --all-pages
+     to see all (use the same flag with --index)
 `,
   )
   .action(run(screenshotCommand));

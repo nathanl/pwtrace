@@ -2,6 +2,8 @@ const { expect } = require("chai");
 const { execSync } = require("child_process");
 const path = require("path");
 const fs = require("fs");
+const os = require("os");
+const AdmZip = require("adm-zip");
 
 const PASSING_TRACE = path.join(__dirname, "fixtures", "github-signin.zip");
 const FAILING_TRACE = path.join(__dirname, "fixtures", "github-failure.zip");
@@ -26,6 +28,18 @@ function runCommand(cmd) {
     };
   }
 }
+
+// FAILING_TRACE minus trace.stacks: a trace with no source information
+let NO_SOURCE_TRACE;
+let noSourceDir;
+before(() => {
+  noSourceDir = fs.mkdtempSync(path.join(os.tmpdir(), "pwtrace-nosource-"));
+  NO_SOURCE_TRACE = path.join(noSourceDir, "no-source.zip");
+  const zip = new AdmZip(FAILING_TRACE);
+  zip.deleteFile("trace.stacks");
+  zip.writeZip(NO_SOURCE_TRACE);
+});
+after(() => fs.rmSync(noSourceDir, { recursive: true, force: true }));
 
 describe("CLI Commands", () => {
   describe("show", () => {
@@ -119,7 +133,7 @@ describe("CLI Commands", () => {
     });
 
     it("should show Source column even when trace has no source info", () => {
-      const result = runCommand(`node bin/cli.js show ${FAILING_TRACE}`);
+      const result = runCommand(`node bin/cli.js show ${NO_SOURCE_TRACE}`);
 
       expect(result.stdout).to.include("Source");
       expect(result.stdout).to.include("(Not captured)");
@@ -144,7 +158,7 @@ describe("CLI Commands", () => {
 
     it("should have null source in JSON output when not available", () => {
       const result = runCommand(
-        `node bin/cli.js show ${FAILING_TRACE} --format json`,
+        `node bin/cli.js show ${NO_SOURCE_TRACE} --format json`,
       );
 
       expect(result.exitCode).to.equal(0);
@@ -224,7 +238,7 @@ describe("CLI Commands", () => {
     });
 
     it("should show '(Not captured)' when source not available", () => {
-      const result = runCommand(`node bin/cli.js step ${FAILING_TRACE} 2`);
+      const result = runCommand(`node bin/cli.js step ${NO_SOURCE_TRACE} 2`);
 
       expect(result.stdout).to.include("Source:");
       expect(result.stdout).to.include("(Not captured)");
@@ -248,7 +262,7 @@ describe("CLI Commands", () => {
 
     it("should have null source in JSON output when not available", () => {
       const result = runCommand(
-        `node bin/cli.js step ${FAILING_TRACE} 2 --format json`,
+        `node bin/cli.js step ${NO_SOURCE_TRACE} 2 --format json`,
       );
 
       expect(result.exitCode).to.equal(0);
