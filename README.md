@@ -68,12 +68,12 @@ Output:
 ```
 Duration: 2.3s | Actions: 4 | Result: FAILED
 
- # | Status | Action | Target          | Duration | Source         | Error
-────────────────────────────────────────────────────────────────────────────────────────
- 1 | ✓      | goto   | /users/login    | 209ms    | (Not captured) |
- 2 | ✓      | fill   | "Email Address" | 21ms     | (Not captured) |
- 3 | ✓      | fill   | "Password"      | 18ms     | (Not captured) |
- 4 | ✗      | click  | "Sign In"       | 5000ms   | (Not captured) | Timeout 5000ms exceeded.
+ # | Status | Action | Target          | Duration | Source | Error
+─────────────────────────────────────────────────────────────────────────────────────
+ 1 | ✓      | goto   | /users/login    | 209ms    | —      |
+ 2 | ✓      | fill   | "Email Address" | 21ms     | —      |
+ 3 | ✓      | fill   | "Password"      | 18ms     | —      |
+ 4 | ✗      | click  | "Sign In"       | 5000ms   | —      | Timeout 5000ms exceeded.
 ```
 
 #### Result: PASSED or FAILED
@@ -102,7 +102,7 @@ The Playwright Test runner's trace zips hold a trace per browser context (`0-tra
 
 A failed assertion shows the runner's full error message (expected and received values, call log): its first line in `show`, all of it in `step` and in JSON. Traces without the runner's record (from `context.tracing` or other clients) only say "Expect failed"; pwtrace describes the assertion from the call instead, e.g. `Expected #status to have text "Welcome", received "Not found" (timed out after 500ms)`, and `step --format json` keeps the recorded message as `error_raw`. A test can also fail outside any step (e.g. an error thrown in the test body, or a test timeout): the result is then FAILED, and `show` and `summary` print the error, which JSON lists in `errors_outside_steps`.
 
-The "Source" column shows the file and line in your test code that made each call (e.g., `login.spec.ts:42`). It comes from the trace's `trace.stacks` file, which Playwright writes when tracing with `sources: true` (the Playwright test runner does this by default). For traces without it, pwtrace falls back to the source location of the enclosing test step, if recorded. Otherwise it shows "(Not captured)".
+The "Source" column shows the file and line in your test code that made each call (e.g., `login.spec.ts:42`). It comes from the trace's `trace.stacks` file, which Playwright writes when tracing with `sources: true` (the Playwright test runner does this by default). For traces without it, pwtrace falls back to the source location of the enclosing test step, if recorded, and marks it: `login.spec.ts:10 (group)` (`source_from_group` in JSON). Some clients record only the test step's line, so every call in it shows that line. Otherwise it shows "—".
 
 ```
 Duration: 1.2s | Actions: 10 | Result: FAILED
@@ -289,13 +289,13 @@ URL: https://github.com/
 - `--raw` - Show full DOM without simplification (not with `--interactive` or `--selector`)
 - `--format <format>` - Output format: `text`, `json` (default: `text`)
 
-**Note:** The `--action` and `--after` flags are mutually exclusive. Playwright stores many snapshots as references to parts of earlier snapshots; these are resolved into the full DOM. When a step has no snapshot for the requested phase, the tool falls back to another phase of the same step (or the nearest snapshot in time) and displays a note. "Interactive" includes buttons, inputs (except `type="hidden"`), selects, textareas, links with `href`, and elements with common clickable ARIA roles (button, link, checkbox, tab, menuitem, etc.).
+**Note:** The `--action` and `--after` flags are mutually exclusive. Playwright stores many snapshots as references to parts of earlier snapshots; these are resolved into the full DOM. When a step has no snapshot for the requested phase, the tool falls back to another phase of the same step (or the nearest snapshot in time) and displays a note. `--action` has no fallback: only some actions (e.g. click, fill) record an action snapshot, and for others it exits 2, suggesting `--after` or the default (before) snapshot. "Interactive" includes buttons, inputs (except `type="hidden"`), selects, textareas, links with `href`, and elements with common clickable ARIA roles (button, link, checkbox, tab, menuitem, etc.).
 
 iframe contents are shown inside their `<iframe>` element (with `src` set to the frame's URL), and `--selector` and `--interactive` search them too.
 
 The element the step acted on is marked `<!-- ← target -->` in `--action` and `--after` snapshots, labelled "(target of this step)" in `--selector` and `--interactive` listings, and has `"target": true` in their JSON.
 
-Simplified output (everything but `--raw`) leaves out whitespace-only text, the `<base>` element Playwright adds to every snapshot, and event handler attributes such as `onclick` (Playwright records them empty).
+Simplified output (everything but `--raw`) keeps only the main attributes: `id`, `class`, `name`, `type`, `disabled`, `href`, `src`, `value`, `placeholder`, `required`, `checked`, `selected`, `role`, `aria-label` and test IDs (`data-testid`, `data-test-id`, `data-test`, `data-qa`, `data-cy`). It also leaves out whitespace-only text, the `<base>` element Playwright adds to every snapshot, and event handler attributes such as `onclick` (Playwright records them empty). `--selector` and `--interactive` list every attribute of each match under "Attributes"; their HTML is simplified, and labelled "HTML (main attributes only)".
 
 Form fields show their live state when the snapshot was taken (typed values, checked boxes, selected options), not just the HTML attributes. Password field values are shown as `<redacted>`.
 

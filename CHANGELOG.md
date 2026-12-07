@@ -72,6 +72,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A missing source location shows as "—" in `show` (was "(Not captured)"), and as "not recorded in the trace" in `step`. When pwtrace falls back to the line of the test step a call is in (the trace has none for the call itself), `show` marks it `(group)`, `step` says so, and JSON has `source_from_group`
+- `dom`'s simplified HTML keeps test ID attributes (`data-testid`, `data-test-id`, `data-test`, `data-qa`, `data-cy`), and in `--selector` and `--interactive` listings is labelled "HTML (main attributes only)", since "Attributes" above it lists every one
+- `dom --action`, for a step with no action snapshot, suggests `--after` or the default (before) snapshot
 - `screenshot --list` lists the screenshots taken during the step and the nearest one before and after it, instead of every screenshot in the trace; `--all` lists every one. Indexes are unchanged, so `--index` works either way. JSON adds `time_filtered` and `total`
 - `network` text output cuts query strings (often long signed tokens) and `data:` URLs after 40 characters; `--full-urls` shows them in full, and JSON is unchanged. `network --failed` lists repeated failures once, e.g. `20× GET https://cdn.example.com/a.png?X-Amz-… → ✗ net::ERR_ABORTED (1ms–40ms; first at 2.10s, steps 18–20)`, and explains that `net::ERR_ABORTED` (a request the browser cancelled) is rarely the cause of a failure
 - `show` no longer has a "Test Step" column, which repeated each group's title on every row in it: a test step's (or `tracingGroup`'s) title is its Target, and the actions inside it are indented under it in the Action column. `tracingGroup` is shown as `group` (also in JSON `method`)

@@ -29,7 +29,8 @@ function runCommand(cmd) {
 }
 
 // FAILING_TRACE without source information: no trace.stacks, and no call
-// locations in its events (tracing groups record their own)
+// locations in its events. Tracing groups keep their own, as some clients
+// record only those.
 let NO_SOURCE_TRACE;
 let noSourceDir;
 before(() => {
@@ -43,7 +44,7 @@ before(() => {
     .filter(Boolean)
     .map((line) => {
       const event = JSON.parse(line);
-      delete event.stack;
+      if (event.method !== "tracingGroup") delete event.stack;
       return JSON.stringify(event);
     });
   zip.updateFile("trace.trace", Buffer.from(events.join("\n")));
@@ -141,11 +142,20 @@ describe("CLI Commands", () => {
       expect(result.stdout).to.include("record-local-login.js:97");
     });
 
-    it("should show Source column even when trace has no source info", () => {
+    it("shows — for no source, and marks a group's line used for a call", () => {
       const result = runCommand(`node bin/cli.js show ${NO_SOURCE_TRACE}`);
 
       expect(result.stdout).to.include("Source");
-      expect(result.stdout).to.include("(Not captured)");
+      expect(result.stdout).to.match(/^ 1 +\|.*\| — +\| *$/m);
+      expect(result.stdout).to.match(
+        /^ 6 +\|.*\| record-local-login\.js:90 \(group\) +\|/m,
+      );
+      const json = JSON.parse(
+        runCommand(`node bin/cli.js show ${NO_SOURCE_TRACE} --format json`)
+          .stdout,
+      );
+      expect(json.actions[5].source_from_group).to.equal(true);
+      expect(json.actions[4].source_from_group).to.equal(false);
     });
 
     it("should include source in JSON output when available", () => {
@@ -173,10 +183,11 @@ describe("CLI Commands", () => {
       expect(result.exitCode).to.equal(0);
       const json = JSON.parse(result.stdout);
 
-      json.actions.forEach((action) => {
-        expect(action).to.have.property("source");
-        expect(action.source).to.be.null;
-      });
+      // Only groups record a line; calls outside them have none
+      for (const step of [1, 10]) {
+        expect(json.actions[step - 1]).to.have.property("source");
+        expect(json.actions[step - 1].source).to.be.null;
+      }
     });
   });
 
@@ -243,11 +254,13 @@ describe("CLI Commands", () => {
       expect(result.stdout).to.match(/Source:.*record-local-login\.js:97/);
     });
 
-    it("should show '(Not captured)' when source not available", () => {
-      const result = runCommand(`node bin/cli.js step ${NO_SOURCE_TRACE} 2`);
-
-      expect(result.stdout).to.include("Source:");
-      expect(result.stdout).to.include("(Not captured)");
+    it("says when the source isn't recorded, or is the group's line", () => {
+      const none = runCommand(`node bin/cli.js step ${NO_SOURCE_TRACE} 1`);
+      expect(none.stdout).to.include("Source: not recorded in the trace");
+      const group = runCommand(`node bin/cli.js step ${NO_SOURCE_TRACE} 6`);
+      expect(group.stdout).to.match(
+        /Source: .*record-local-login\.js:90 \(the line of the test step it's in: the trace has none for the call itself\)/,
+      );
     });
 
     it("should include source in JSON output when available", () => {
@@ -268,13 +281,14 @@ describe("CLI Commands", () => {
 
     it("should have null source in JSON output when not available", () => {
       const result = runCommand(
-        `node bin/cli.js step ${NO_SOURCE_TRACE} 2 --format json`,
+        `node bin/cli.js step ${NO_SOURCE_TRACE} 1 --format json`,
       );
 
       expect(result.exitCode).to.equal(0);
       const json = JSON.parse(result.stdout);
       expect(json).to.have.property("source");
       expect(json.source).to.be.null;
+      expect(json.source_from_group).to.equal(false);
     });
   });
 

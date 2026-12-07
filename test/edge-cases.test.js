@@ -82,7 +82,7 @@ describe("Edge cases", () => {
     const res = cli("show", file);
     expect(res.code).to.equal(0);
     expect(res.stderr).to.include("could not parse trace.stacks");
-    expect(res.stdout).to.include("(Not captured)");
+    expect(res.stdout).to.match(/^ 1 +\|.*\| — +\| *$/m);
   });
 
   it("network --format json prints [] when nothing matches", () => {
@@ -162,6 +162,56 @@ describe("Edge cases", () => {
       const targets = out.elements.filter((e) => e.target);
       expect(targets).to.have.length(1);
       expect(targets[0].attrs.id).to.equal("submit");
+    });
+
+    it("dom --action suggests other snapshots when the step has none", () => {
+      const res = cli("dom", LOGIN, "--step", "4", "--action");
+      expect(res.code).to.equal(2);
+      expect(res.stderr).to.include(
+        "Try --after, or the default (before) snapshot: pwtrace dom <tracefile> --step 4",
+      );
+    });
+
+    it("dom HTML keeps test IDs, and says it shows only the main attributes", () => {
+      const snapshot = {
+        callId: "c@1",
+        phase: "before",
+        frameId: "f@1",
+        isMainFrame: true,
+        timestamp: 10,
+        html: [
+          "HTML",
+          {},
+          [
+            "BODY",
+            {},
+            [
+              "BUTTON",
+              { id: "go", "data-testid": "go-btn", "data-v-1a2b": "" },
+              "Go",
+            ],
+          ],
+        ],
+      };
+      const file = makeTrace("testids", [
+        ...click("c@1", 10, 20),
+        { type: "frame-snapshot", snapshot },
+      ]);
+      const text = cli(
+        "dom",
+        file,
+        "--step",
+        "1",
+        "--selector",
+        "button",
+      ).stdout;
+      expect(text).to.include('    data-v-1a2b=""');
+      expect(text).to.include(
+        'HTML (main attributes only):\n    <button id="go" data-testid="go-btn">Go</button>',
+      );
+      expect(cli("dom", file, "--step", "1").stdout).to.include(
+        'data-testid="go-btn"',
+      );
     });
 
     it("omits blanked-out event handler attributes from listings", () => {

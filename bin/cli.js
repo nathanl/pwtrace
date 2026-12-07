@@ -115,17 +115,18 @@ program
  OUTPUT:
    Duration: 2.3s | Actions: 4 | Result: FAILED
    
-    # | Status | Action | Target          | Duration | Source         | Error
+    # | Status | Action | Target          | Duration | Source | Error
    ─────────────────────────────────────────────────────────────────────────────────────
-    1 | ✓      | goto   | /users/login    | 209ms    | (Not captured) |
-    2 | ✓      | fill   | "Email Address" | 21ms     | (Not captured) |
-    3 | ✓      | fill   | "Password"      | 18ms     | (Not captured) |
-    4 | ✗      | click  | "Sign In"       | 5000ms   | (Not captured) | Timeout 5000ms exceeded.
+    1 | ✓      | goto   | /users/login    | 209ms    | —      |
+    2 | ✓      | fill   | "Email Address" | 21ms     | —      |
+    3 | ✓      | fill   | "Password"      | 18ms     | —      |
+    4 | ✗      | click  | "Sign In"       | 5000ms   | —      | Timeout 5000ms exceeded.
  
  NOTES:
    - "Source" shows the test file:line that made each call, when the trace
      has source info (recorded with tracing option sources: true)
-   - Shows "(Not captured)" when source info is not available
+   - Shows "—" when source info is not available, and "file:line (group)"
+     when the trace has only the line of the test step the call is in
    - "Tab" column appears when the trace has more than one page
    - Target shows locators as you'd write them, fill values (passwords
      redacted), wait times, and URL patterns
@@ -209,7 +210,8 @@ program
    Use 'pwtrace show' to see all step numbers, then drill into specific steps
  
  NOTES:
-   - Source shows full file path when available, or "(Not captured)" if not
+   - Source shows the full file path when available, and says when it's
+     the line of the test step the call is in
    - Repeated retries in the call log are collapsed, e.g.
      "retrying click action (×5)"; --format json has every line
 `,
@@ -318,8 +320,12 @@ program
  NOTES:
    - With --action or --after, the element the step acted on is marked
      <!-- ← target --> ("target": true in --selector/--interactive JSON)
-   - Simplified output leaves out whitespace-only text, Playwright's
-     injected <base> and empty event handlers (onclick etc.)
+   - Simplified output keeps only the main attributes (id, class, name,
+     type, href, value, role, aria-label, test IDs such as data-testid,
+     ...), and leaves out whitespace-only text and Playwright's <base>.
+     --selector and --interactive list every attribute of each match
+   - With --action, a step with no action snapshot exits 2: only some
+     actions (e.g. click, fill) record one
    - --interactive with --selector lists interactive elements that match
    - --raw only applies to the full DOM (not --interactive or --selector)
 `,
