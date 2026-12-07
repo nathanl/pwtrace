@@ -743,6 +743,32 @@ describe("Edge cases", () => {
       );
     });
 
+    it("shows one duration when the range's ends round the same", () => {
+      const requests = [28.9, 29.1].map((time, i) => ({
+        type: "resource-snapshot",
+        snapshot: {
+          _monotonicTime: 10 + i,
+          request: {
+            method: "GET",
+            url: `https://x.test/f/${i}123456`,
+            headers: [],
+          },
+          response: {
+            status: -1,
+            headers: [],
+            _failureText: "net::ERR_ABORTED",
+          },
+          time,
+        },
+      }));
+      const same = makeTrace("same-duration", click("c@1", 5, 100), {
+        "trace.network": requests.map((r) => JSON.stringify(r)).join("\n"),
+      });
+      expect(cli("network", same, "--failed").stdout).to.include(
+        "2× GET https://x.test/f/* → ✗ net::ERR_ABORTED (29ms; first at",
+      );
+    });
+
     it("--no-group lists each request", () => {
       const text = cli("network", file, "--failed", "--no-group").stdout;
       expect(text).not.to.include("×");

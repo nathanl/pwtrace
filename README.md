@@ -99,8 +99,8 @@ pwtrace show trace.zip --slowest 3
 
 Duration: 2.7s | Actions: 12
 Result: FAILED at step 10: expect(locator).toHaveText(expected) failed
-Slowest 3 of 6 actions (test steps left out), slowest first
 
+Slowest 3 of 6 actions (test steps left out), slowest first:
  #  | Status | Action  | Target               | Duration | Test Step       | Source            | Error
 ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  10 | ✗      | expect  | #status to.have.text | 500ms    |                 | runner.spec.js:15 | expect(locator).toHaveText(expected) failed

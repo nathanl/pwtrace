@@ -214,8 +214,9 @@ describe("show --slowest", () => {
     expect(out.actions.every((a) => a.method !== "hook")).to.equal(true);
 
     const text = cli("show", RUNNER, "--slowest", "3").stdout;
+    // The heading sits directly above the table
     expect(text).to.include(
-      "Slowest 3 of 6 actions (test steps left out), slowest first",
+      "\nSlowest 3 of 6 actions (test steps left out), slowest first:\n #",
     );
     expect(text).to.match(/\| Test Step +\|/);
     expect(text).to.match(/^ 6 +\| ✓ +\| fill +\| .*\| log in +\|/m);
