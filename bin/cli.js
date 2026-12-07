@@ -9,6 +9,23 @@ const domCommand = require("../lib/commands/dom");
 const screenshotCommand = require("../lib/commands/screenshot");
 const networkCommand = require("../lib/commands/network");
 const { version } = require("../package.json");
+const { setLimits } = require("../lib/trace");
+const { CliError, EXIT_CODES, parsePositiveInt } = require("../lib/errors");
+
+// Run a command action, mapping errors to the documented exit codes
+function run(action) {
+  return async (...args) => {
+    try {
+      await action(...args);
+    } catch (err) {
+      const message = String(err.message || err).replace(/^Error:\s*/, "");
+      console.error(`Error: ${message}`);
+      if (process.env.DEBUG && err.stack) console.error(err.stack);
+      process.exitCode =
+        err instanceof CliError ? err.exitCode : EXIT_CODES.USAGE;
+    }
+  };
+}
 
 const program = new Command();
 
@@ -19,16 +36,16 @@ program
   )
   .version(version)
   .option(
-    "--safe",
-    "Enable strict sanitization and redaction (default on)",
-    true,
+    "--max-entries <count>",
+    "Max number of zip entries (default: 5000, env: PWTRACE_MAX_ENTRIES)",
   )
-  .option("--no-color", "Disable ANSI colors in output")
-  .option("--max-size <bytes>", "Max uncompressed zip size in bytes")
-  .option("--max-entries <count>", "Max total zip entries")
   .option(
     "--max-entry-size <bytes>",
-    "Max per-entry uncompressed size in bytes",
+    "Max uncompressed size per zip entry (default: 10485760, env: PWTRACE_MAX_ENTRY_SIZE)",
+  )
+  .option(
+    "--max-total <bytes>",
+    "Max total uncompressed zip size (default: 524288000, env: PWTRACE_MAX_TOTAL_UNCOMPRESSED)",
   )
   .addHelpText(
     "after",
@@ -55,7 +72,13 @@ program
 
  LEARN MORE:
    pwtrace <command> --help    Show detailed help for any command
-   https://github.com/nlong/pwtrace
+   https://github.com/nathanl/pwtrace
+
+ EXIT CODES:
+   0  Success (even if the trace's test FAILED; use --format json to check)
+   1  Usage error or invalid arguments
+   2  Trace could not be read or parsed, or lacks the requested data
+   3  Requested step not found
 `,
   );
 
@@ -86,7 +109,7 @@ program
    - Shows "(Not captured)" when source info is not available
 `,
   )
-  .action(showCommand);
+  .action(run(showCommand));
 
 program
   .command("summary <tracefile>")
@@ -109,7 +132,7 @@ program
    Screenshots:  37 captured
 `,
   )
-  .action(summaryCommand);
+  .action(run(summaryCommand));
 
 program
   .command("step <tracefile> <stepNumber>")
@@ -145,7 +168,7 @@ program
    - Source shows full file path when available, or "(Not captured)" if not
 `,
   )
-  .action(stepCommand);
+  .action(run(stepCommand));
 
 program
   .command("console <tracefile>")
@@ -172,7 +195,7 @@ program
    info     - Everything (default)
 `,
   )
-  .action(consoleCommand);
+  .action(run(consoleCommand));
 
 program
   .command("dom <tracefile>")
@@ -232,7 +255,7 @@ program
    Need raw HTML?         Use --raw for unprocessed DOM
 `,
   )
-  .action(domCommand);
+  .action(run(domCommand));
 
 program
   .command("screenshot <tracefile>")
@@ -280,7 +303,7 @@ program
    - Use --list first to see available screenshots and their timing
 `,
   )
-  .action(screenshotCommand);
+  .action(run(screenshotCommand));
 
 program
   .command("network <tracefile>")
@@ -308,20 +331,23 @@ program
    Missing requests?      Look for expected URLs
 `,
   )
-  .action(networkCommand);
+  .action(run(networkCommand));
 
-// Wire CLI flags to limits for child modules
-const opts = program.opts();
-if (opts.maxSize || opts.maxEntries || opts.maxEntrySize) {
-  global.__PWTRACE_LIMITS__ = {
-    maxTotal: opts.maxSize ? parseInt(String(opts.maxSize), 10) : undefined,
-    maxEntries: opts.maxEntries
-      ? parseInt(String(opts.maxEntries), 10)
-      : undefined,
-    maxEntrySize: opts.maxEntrySize
-      ? parseInt(String(opts.maxEntrySize), 10)
-      : undefined,
-  };
-}
+// Apply global limit flags once they have been parsed
+program.hook("preAction", (thisCommand) => {
+  const opts = thisCommand.opts();
+  const limit = (value, flag) =>
+    value === undefined ? undefined : parsePositiveInt(value, flag);
+  try {
+    setLimits({
+      maxEntries: limit(opts.maxEntries, "--max-entries"),
+      maxEntrySize: limit(opts.maxEntrySize, "--max-entry-size"),
+      maxTotal: limit(opts.maxTotal, "--max-total"),
+    });
+  } catch (err) {
+    console.error(`Error: ${err.message}`);
+    process.exit(EXIT_CODES.USAGE);
+  }
+});
 
-program.parse();
+program.parseAsync();

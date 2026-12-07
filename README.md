@@ -381,7 +381,7 @@ pwtrace network trace.zip --format json
 
 ### CLI overrides
 
-Most commands accept global flags placed before the subcommand to override limits for a single run:
+Global flags placed before the subcommand override the zip safety limits (see [Security and Safety](#security-and-safety)) for a single run:
 
 ```bash
 pwtrace --max-entries 10000 \
@@ -393,6 +393,8 @@ pwtrace --max-entries 10000 \
 - `--max-entries <n>` – override maximum number of zip entries
 - `--max-entry-size <bytes>` – override maximum uncompressed size per zip entry
 - `--max-total <bytes>` – override maximum total uncompressed size across all entries
+
+Values must be positive integers. CLI flags take precedence over the corresponding environment variables.
 
 Note: Overriding limits reduces protection; prefer raising only as needed in trusted environments.
 
@@ -422,9 +424,11 @@ Each command returns the minimum needed for that level of investigation.
 ## Exit codes
 
 - 0: command succeeded (parsing and rendering ok)
-- 1: CLI usage error or invalid arguments
-- 2: trace could not be read or parsed (missing/corrupt/unsupported)
+- 1: CLI usage error or invalid arguments (e.g. non-numeric step, unknown option, conflicting flags, screenshot `--index` out of range)
+- 2: trace could not be read or parsed (missing/corrupt/unsupported/over size limits), or lacks the requested data (e.g. no DOM snapshot for a step)
 - 3: requested step not found or out of range
+
+Errors are printed to stderr as `Error: <message>`. Set `DEBUG=1` to also print a stack trace.
 
 Note: A trace with Result: FAILED does not cause a non-zero exit by itself. Use JSON output to assert on failures in CI.
 
@@ -447,7 +451,7 @@ Without implying any safety guarantees, pwtrace includes several 100% vibe coded
 - Redaction of sensitive headers in network output: Authorization, Cookie, X-Api-Key, and common token headers are redacted to `<redacted>`
 - Output sanitization: strips ANSI/OSC/control characters and truncates overly long strings
 
-These defaults can be tuned via environment variables or CLI flags.
+These defaults can be tuned via environment variables or [CLI flags](#cli-overrides).
 
 ### Environment variables
 

@@ -1,0 +1,254 @@
+const { expect } = require("chai");
+const { spawnSync } = require("child_process");
+const path = require("path");
+const fs = require("fs");
+const os = require("os");
+const AdmZip = require("adm-zip");
+const Trace = require("../lib/trace");
+
+const ROOT = path.join(__dirname, "..");
+const CLI = path.join(ROOT, "bin", "cli.js");
+const TRACE = path.join(__dirname, "fixtures", "github-signin.zip"); // 5 actions
+
+// Run the CLI without a shell; returns stdout as a Buffer for binary checks
+function cli(args, env = {}) {
+  const res = spawnSync(process.execPath, [CLI, ...args], {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      PWTRACE_MAX_ENTRIES: "",
+      PWTRACE_MAX_ENTRY_SIZE: "",
+      PWTRACE_MAX_TOTAL_UNCOMPRESSED: "",
+      ...env,
+    },
+  });
+  return {
+    code: res.status,
+    stdout: res.stdout,
+    stderr: res.stderr.toString(),
+  };
+}
+
+describe("CLI exit codes", () => {
+  let tmpDir;
+
+  before(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "pwtrace-cli-test-"));
+  });
+
+  after(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it("exits 0 on success", () => {
+    expect(cli(["summary", TRACE]).code).to.equal(0);
+  });
+
+  describe("exit 1: usage errors", () => {
+    it("rejects a non-numeric step", () => {
+      const res = cli(["step", TRACE, "abc"]);
+      expect(res.code).to.equal(1);
+      expect(res.stderr).to.include("Step number must be a positive integer");
+    });
+
+    it("rejects a non-numeric --step for dom", () => {
+      expect(cli(["dom", TRACE, "--step", "2x"]).code).to.equal(1);
+    });
+
+    it("rejects a non-numeric --step for console", () => {
+      const res = cli(["console", TRACE, "--step", "nope"]);
+      expect(res.code).to.equal(1);
+      expect(res.stderr).to.include("--step must be a positive integer");
+    });
+
+    it("rejects an unknown console --level", () => {
+      const res = cli(["console", TRACE, "--level", "bogus"]);
+      expect(res.code).to.equal(1);
+      expect(res.stderr).to.include("--level must be one of");
+    });
+
+    it("rejects conflicting dom flags", () => {
+      const res = cli(["dom", TRACE, "--step", "1", "--action", "--after"]);
+      expect(res.code).to.equal(1);
+    });
+
+    it("rejects screenshot without --list or --index", () => {
+      expect(cli(["screenshot", TRACE, "--step", "1"]).code).to.equal(1);
+    });
+
+    it("rejects an out-of-range screenshot --index", () => {
+      const res = cli(["screenshot", TRACE, "--step", "1", "--index", "999"]);
+      expect(res.code).to.equal(1);
+      expect(res.stderr).to.include("Invalid index 999");
+    });
+
+    it("rejects invalid limit values", () => {
+      for (const flag of ["--max-entries", "--max-entry-size", "--max-total"]) {
+        const res = cli([flag, "abc", "summary", TRACE]);
+        expect(res.code, flag).to.equal(1);
+        expect(res.stderr).to.include(`${flag} must be a positive integer`);
+      }
+    });
+
+    it("rejects unknown options", () => {
+      expect(cli(["--safe", "show", TRACE]).code).to.equal(1);
+    });
+
+    it("prints a single Error: prefix", () => {
+      const res = cli(["screenshot", TRACE, "--step", "1"]);
+      expect(res.stderr).to.match(/^Error: Must specify/);
+      expect(res.stderr).to.not.include("Error: Error:");
+    });
+  });
+
+  describe("exit 2: unreadable traces", () => {
+    it("fails on a missing file", () => {
+      const res = cli(["show", path.join(tmpDir, "missing.zip")]);
+      expect(res.code).to.equal(2);
+      expect(res.stderr).to.include("Trace file not found");
+    });
+
+    it("fails on a file that is not a zip", () => {
+      const file = path.join(tmpDir, "not-a-zip.zip");
+      fs.writeFileSync(file, "hello");
+      expect(cli(["summary", file]).code).to.equal(2);
+    });
+
+    it("fails on a zip without trace.trace", () => {
+      const file = path.join(tmpDir, "no-trace.zip");
+      const zip = new AdmZip();
+      zip.addFile("hello.txt", Buffer.from("hi"));
+      zip.writeZip(file);
+      const res = cli(["show", file]);
+      expect(res.code).to.equal(2);
+      expect(res.stderr).to.include("missing trace.trace");
+    });
+
+    it("applies to every command", () => {
+      const missing = path.join(tmpDir, "missing.zip");
+      const commands = [
+        ["show", missing],
+        ["summary", missing],
+        ["step", missing, "1"],
+        ["console", missing],
+        ["dom", missing, "--step", "1"],
+        ["screenshot", missing, "--step", "1", "--list"],
+        ["network", missing],
+      ];
+      for (const args of commands) {
+        expect(cli(args).code, args[0]).to.equal(2);
+      }
+    });
+  });
+
+  describe("exit 3: step not found", () => {
+    const commands = [
+      ["step", TRACE, "99"],
+      ["dom", TRACE, "--step", "99"],
+      ["console", TRACE, "--step", "99"],
+      ["screenshot", TRACE, "--step", "99", "--list"],
+    ];
+    for (const args of commands) {
+      it(`for ${args[0]}`, () => {
+        const res = cli(args);
+        expect(res.code).to.equal(3);
+        expect(res.stderr).to.include("Step 99 not found");
+      });
+    }
+  });
+});
+
+describe("CLI limit flags", () => {
+  it("--max-entries is enforced", () => {
+    const res = cli(["--max-entries", "2", "summary", TRACE]);
+    expect(res.code).to.equal(2);
+    expect(res.stderr).to.match(/Zip too large: \d+ entries \(max 2\)/);
+  });
+
+  it("--max-entry-size is enforced", () => {
+    const res = cli(["--max-entry-size", "10", "summary", TRACE]);
+    expect(res.code).to.equal(2);
+    expect(res.stderr).to.include("Zip entry too large");
+  });
+
+  it("--max-total is enforced", () => {
+    const res = cli(["--max-total", "10", "summary", TRACE]);
+    expect(res.code).to.equal(2);
+    expect(res.stderr).to.include("exceeds limit (10 bytes)");
+  });
+
+  it("CLI flags take precedence over environment variables", () => {
+    expect(
+      cli(["--max-entries", "100000", "summary", TRACE], {
+        PWTRACE_MAX_ENTRIES: "2",
+      }).code,
+    ).to.equal(0);
+    expect(
+      cli(["--max-entries", "2", "summary", TRACE], {
+        PWTRACE_MAX_ENTRIES: "100000",
+      }).code,
+    ).to.equal(2);
+  });
+});
+
+describe("screenshot stdout", () => {
+  it("--binary writes only image bytes to stdout", () => {
+    const res = cli([
+      "screenshot",
+      TRACE,
+      "--step",
+      "2",
+      "--index",
+      "1",
+      "--binary",
+    ]);
+    expect(res.code).to.equal(0);
+    expect(res.stdout[0]).to.equal(0xff);
+    expect(res.stdout[1]).to.equal(0xd8);
+  });
+
+  it("--base64 writes only the data URI to stdout", () => {
+    const res = cli([
+      "screenshot",
+      TRACE,
+      "--step",
+      "2",
+      "--index",
+      "1",
+      "--base64",
+    ]);
+    expect(res.code).to.equal(0);
+    expect(res.stdout.toString().trim()).to.match(
+      /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/,
+    );
+  });
+});
+
+describe("Trace limits", () => {
+  const saved = process.env.PWTRACE_MAX_ENTRIES;
+
+  afterEach(() => {
+    Trace.setLimits({});
+    if (saved === undefined) delete process.env.PWTRACE_MAX_ENTRIES;
+    else process.env.PWTRACE_MAX_ENTRIES = saved;
+  });
+
+  it("reads environment variables at call time, not require time", () => {
+    process.env.PWTRACE_MAX_ENTRIES = "7";
+    expect(Trace.getLimits().maxEntries).to.equal(7);
+  });
+
+  it("setLimits overrides environment variables", () => {
+    process.env.PWTRACE_MAX_ENTRIES = "7";
+    Trace.setLimits({ maxEntries: 3 });
+    expect(Trace.getLimits().maxEntries).to.equal(3);
+    expect(() => new Trace(TRACE)).to.throw(/Zip too large/);
+  });
+
+  it("falls back to defaults", () => {
+    delete process.env.PWTRACE_MAX_ENTRIES;
+    expect(Trace.getLimits().maxEntries).to.equal(
+      Trace.DEFAULT_LIMITS.maxEntries,
+    );
+  });
+});

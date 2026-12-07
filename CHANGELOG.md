@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Global `--max-entries`, `--max-entry-size` and `--max-total` flags now take effect; previously they were silently ignored. Environment variables are also now read when a trace is opened rather than when the module loads
+- Exit codes now match the documentation: 2 when a trace can't be read or parsed, 3 when a step is not found (previously every error exited with 1)
+- `screenshot --binary` and `--base64`: warnings about suspicious image sizes now go to stderr instead of corrupting the image data on stdout
+- A zip with no `trace.trace` entry is now reported as "missing trace.trace" instead of "trace.trace is empty"
+- `network`: a malformed `trace.network` now gives a clear error instead of a stack trace
+- `--help` now links to the correct GitHub repository
+
+### Changed
+
+- **BREAKING**: The global `--max-size` flag is renamed to `--max-total`, matching the README and the `PWTRACE_MAX_TOTAL_UNCOMPRESSED` environment variable (`--max-size` never worked)
+- Invalid numeric arguments (`step` number, `--step`, `--index`, limit flags) and unknown `console --level` values are now rejected with exit code 1; previously some were silently accepted
+- `screenshot` now validates its options before reading the trace
+- All error messages now use a consistent `Error: <message>` format on stderr; set `DEBUG=1` to print a stack trace
+
+### Removed
+
+- **BREAKING**: The global `--safe` and `--no-color` flags, which had no effect (sanitization is always on and output has no colors)
+
 ## [0.3.0] - 2026-02-18
 
 ### Added
@@ -16,7 +36,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - JSON output: `source` field added to action objects in both `show` and `step` commands, containing `file`, `line`, and `column` properties
 - New `getTotalDuration()` method on Trace class to calculate total trace duration without double-counting nested actions
 - Metadata now includes `monotonicTime` from trace context
-- DEVELOPING.md with development workflow, testing, formatting, and publishing instructions
 
 ### Fixed
 
