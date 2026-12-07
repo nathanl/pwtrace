@@ -104,6 +104,10 @@ program
   .description("Show trace overview with action table highlighting failures")
   .addOption(formatOption({ table: true }))
   .option("--wide", WIDE_HELP)
+  .option(
+    "--slowest [n]",
+    "List only the n slowest actions (default 10), slowest first, leaving out test steps",
+  )
   .addHelpText(
     "after",
     `
@@ -111,6 +115,7 @@ program
    pwtrace trace.zip                  (show is default)
    pwtrace show trace.zip
    pwtrace show trace.zip --format json
+   pwtrace show trace.zip --slowest 5   (where the time went)
  
  OUTPUT:
    Duration: 2.3s | Actions: 4

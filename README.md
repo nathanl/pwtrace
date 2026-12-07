@@ -77,6 +77,24 @@ Result: FAILED at step 4: Timeout 5000ms exceeded.
  4 | ✗      | click  | "Sign In"       | 5000ms   | —      | Timeout 5000ms exceeded.
 ```
 
+#### Where the time went: `--slowest`
+
+`show --slowest [n]` lists only the `n` slowest actions (10 if no number is given), slowest first, with the test step each is in. Test steps themselves are left out, as they last as long as the actions in them. Step numbers are the usual ones, for use with `step`. In JSON, `actions` holds just those, and `slowest` is `n`.
+
+```
+pwtrace show trace.zip --slowest 3
+
+Duration: 2.7s | Actions: 12
+Result: FAILED at step 10: expect(locator).toHaveText(expected) failed
+Slowest 3 of 6 actions (test steps left out), slowest first
+
+ #  | Status | Action  | Target               | Duration | Test Step       | Source            | Error
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 10 | ✗      | expect  | #status to.have.text | 500ms    |                 | runner.spec.js:15 | expect(locator).toHaveText(expected) failed
+ 3  | ✓      | newPage |                      | 339ms    | beforeEach hook | runner.spec.js:3* |
+ 6  | ✓      | fill    | #user = "alice"      | 92ms     | log in          | runner.spec.js:9  |
+```
+
 #### Result: PASSED or FAILED
 
 A failed action doesn't always mean a failed test: tests often catch an error and carry on (e.g. retrying a check that a navigation interrupted). So:

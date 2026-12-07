@@ -203,3 +203,28 @@ describe("Playwright Test traces", () => {
     }
   });
 });
+
+describe("show --slowest", () => {
+  it("lists the slowest actions, slowest first, without test steps", () => {
+    const out = json("show", RUNNER, "--slowest", "3");
+    expect(out.slowest).to.equal(3);
+    expect(out.actions.map((a) => a.step)).to.deep.equal([10, 3, 6]);
+    const durations = out.actions.map((a) => a.duration_ms);
+    expect(durations).to.deep.equal([...durations].sort((a, b) => b - a));
+    expect(out.actions.every((a) => a.method !== "hook")).to.equal(true);
+
+    const text = cli("show", RUNNER, "--slowest", "3").stdout;
+    expect(text).to.include(
+      "Slowest 3 of 6 actions (test steps left out), slowest first",
+    );
+    expect(text).to.match(/\| Test Step +\|/);
+    expect(text).to.match(/^ 6 +\| ✓ +\| fill +\| .*\| log in +\|/m);
+  });
+
+  it("lists 10 without a number, and rejects 0", () => {
+    expect(json("show", RUNNER, "--slowest").slowest).to.equal(10);
+    const res = cli("show", RUNNER, "--slowest", "0");
+    expect(res.code).to.equal(1);
+    expect(res.stderr).to.include("--slowest must be a positive integer");
+  });
+});
