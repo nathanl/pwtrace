@@ -1,17 +1,30 @@
-// Records test/fixtures/local-login.zip with the installed Playwright version.
+// Records test/fixtures/local-login.zip (or the given output file).
 // Deterministic and offline: serves a small login page from a local server.
 // Covers nested tracing groups, goto/fill/click, console log/warn/error,
 // an uncaught page error, a 401 request with an Authorization header,
 // a request with no response (blocked port), live form state (typed values,
 // a password, a checkbox checked by script), a link, a hidden input, and a
-// failing click.
+// failing click. The page sets a (fake) session cookie, which the browser
+// sends with later requests. --pass skips the failing click, for a trace
+// whose result is PASSED.
 //
-// Usage: node test/record-local-login.js
+// Records with the installed Playwright unless PWTRACE_PLAYWRIGHT points to
+// another Playwright package directory, e.g. to record the older trace
+// format with Playwright 1.57 (see "Test fixtures" in README.md).
+//
+// Usage: node test/record-local-login.js [--pass] [output.zip]
+//   node test/record-local-login.js
+//   node test/record-local-login.js --pass test/fixtures/local-login-pass.zip
 const http = require("http");
 const path = require("path");
-const { chromium } = require("playwright");
+const { chromium } = require(process.env.PWTRACE_PLAYWRIGHT || "playwright");
 
-const OUT = path.join(__dirname, "fixtures", "local-login.zip");
+const args = process.argv.slice(2);
+const PASS = args.includes("--pass");
+const OUT = path.resolve(
+  args.find((a) => !a.startsWith("--")) ||
+    path.join(__dirname, "fixtures", "local-login.zip"),
+);
 
 const PAGE = `<!doctype html>
 <html><head><title>Login</title></head>
@@ -19,7 +32,7 @@ const PAGE = `<!doctype html>
   <h1>Sign in</h1>
   <form id="login" onsubmit="event.preventDefault(); go()">
     <input id="email" placeholder="Email Address">
-    <input id="password" type="password" placeholder="Password">
+    <label>Password <input id="password" type="password" placeholder="Password"></label>
     <input type="hidden" name="csrf" value="token123">
     <label><input id="remember" type="checkbox"> Remember me</label>
     <button id="submit" type="submit">Sign In</button>
@@ -51,7 +64,10 @@ const server = http.createServer((req, res) => {
     res.writeHead(401, { "content-type": "application/json" });
     return res.end('{"error":"bad credentials"}');
   }
-  res.writeHead(200, { "content-type": "text/html" });
+  res.writeHead(200, {
+    "content-type": "text/html",
+    "set-cookie": "session=fake-session-id; Path=/",
+  });
   res.end(PAGE);
 });
 
@@ -73,12 +89,12 @@ const server = http.createServer((req, res) => {
     await context.tracing.groupEnd();
     await context.tracing.group("Submit credentials");
     await page.fill("#email", "a@b.c");
-    await page.fill("#password", "pw");
+    await page.getByLabel("Password").fill("FakePassword123!");
     await page.click("#submit");
     await page.waitForSelector("#msg:has-text('status')");
     await context.tracing.groupEnd();
     await context.tracing.groupEnd();
-    await page.click("button#does-not-exist", { timeout: 1000 });
+    if (!PASS) await page.click("button#does-not-exist", { timeout: 1000 });
   } catch (e) {
     console.log("Expected failure:", e.message.split("\n")[0]);
   }

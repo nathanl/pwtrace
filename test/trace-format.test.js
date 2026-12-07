@@ -10,7 +10,7 @@ const Trace = require("../lib/trace");
 
 const ROOT = path.join(__dirname, "..");
 const V10_TRACE = path.join(__dirname, "fixtures", "local-login.zip");
-const V8_TRACE = path.join(__dirname, "fixtures", "github-signin.zip");
+const V8_TRACE = path.join(__dirname, "fixtures", "local-login-v8.zip");
 
 function cli(...args) {
   const res = spawnSync(
@@ -155,8 +155,9 @@ describe("Trace format v8 (Playwright 1.57)", () => {
   it("reads per-call source lines from numeric trace.stacks keys", () => {
     // Older traces key trace.stacks by number (6 means callId "call@6")
     const out = json("show", V8_TRACE);
+    // Lines of the calls in test/record-local-login.js
     expect(out.actions.map((a) => a.source && a.source.line)).to.deep.equal([
-      10, 12, 15, 17, 20,
+      84, 86, 87, 88, 90, 91, 92, 93, 94, 97,
     ]);
   });
 
@@ -178,7 +179,9 @@ describe("Trace format v8 (Playwright 1.57)", () => {
   });
 
   it("shows the screenshot before a step", () => {
-    const out = json("step", V8_TRACE, "3");
+    // Chromium only sent frames once the page changed, so the first steps
+    // have none; step 10 starts after the login click updated the page
+    const out = json("step", V8_TRACE, "10");
     expect(out.screenshot).to.match(/^resources\/page@/);
   });
 });
@@ -310,8 +313,7 @@ describe("Debugging signals", () => {
     // The real password never appears, in any mode
     for (const args of [[], ["--raw"], ["--format", "json"]]) {
       const res = cli("dom", V10_TRACE, "--step", "9", "--after", ...args);
-      expect(res.stdout).to.not.include('"pw"');
-      expect(res.stdout).to.not.include('value="pw"');
+      expect(res.stdout).to.not.include("FakePassword123!");
       expect(res.stdout).to.not.include("__playwright_value_");
     }
   });
@@ -520,7 +522,7 @@ describe("dom --selector", () => {
 
   it("matches live form values but not redacted passwords", () => {
     expect(ids('input[value="a@b.c"]')).to.deep.equal(["email"]);
-    expect(ids('input[value="pw"]')).to.deep.equal([]);
+    expect(ids('input[value="FakePassword123!"]')).to.deep.equal([]);
   });
 
   it("rejects invalid selectors with exit 1", () => {

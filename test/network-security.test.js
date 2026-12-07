@@ -3,7 +3,7 @@ const path = require("path");
 const { execSync } = require("child_process");
 const { redactHeaders } = require("../lib/sanitize");
 
-const PASSING_TRACE = path.join(__dirname, "fixtures", "github-signin.zip");
+const PASSING_TRACE = path.join(__dirname, "fixtures", "local-login.zip");
 const SENSITIVE =
   /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|x-auth-token|x-access-token|api-key|bearer|token)$/i;
 

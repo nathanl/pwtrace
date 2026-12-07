@@ -71,6 +71,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Invalid numeric arguments (`step` number, `--step`, `--index`, limit flags) and unknown `console --level` values are now rejected with exit code 1; previously some were silently accepted
 - `screenshot` now validates its options before reading the trace
 - All error messages now use a consistent `Error: <message>` format on stderr; set `DEBUG=1` to print a stack trace
+- Test fixtures are all recorded offline from local pages, in both the current trace format and the older v8 format (Playwright 1.57), replacing traces recorded from live websites. Recorders accept an output file and `PWTRACE_PLAYWRIGHT` to record with another Playwright version
+- The npm package lists its contents in `package.json` (`files`) instead of `.npmignore`, so it no longer includes `CLAUDE.md` or `RELEASING.md`
+- `npm test` runs every test with mocha (the table tests used `node:test`)
 
 ### Removed
 

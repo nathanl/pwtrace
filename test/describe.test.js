@@ -5,7 +5,7 @@ const { toLocator, describeTarget, displayMethod } = require("../lib/describe");
 
 const ROOT = path.join(__dirname, "..");
 const LOGIN = path.join(__dirname, "fixtures", "local-login.zip");
-const NESTED = path.join(__dirname, "fixtures", "trace-with-nested-groups.zip");
+const LOGIN_V8 = path.join(__dirname, "fixtures", "local-login-v8.zip");
 
 function json(...args) {
   const res = spawnSync(
@@ -139,34 +139,30 @@ describe("describeTarget()", () => {
 
 describe("show/step targets", () => {
   it("show includes fill values and redacts password fields by DOM type", () => {
-    // local-login fills #email and #password; the password field is detected
-    // from the DOM snapshot (type="password")
+    // local-login fills #email, then the field labelled "Password"; the
+    // password field is detected from the DOM snapshot (type="password")
     const targets = json("show", LOGIN).actions.map((a) => a.target);
     expect(targets[5]).to.equal('#email = "a@b.c"');
-    expect(targets[6]).to.equal("#password = <redacted>");
+    expect(targets[6]).to.equal("getByLabel('Password') = <redacted>");
   });
 
   it("show converts internal selectors and keeps the raw one in JSON", () => {
-    const fill = json("show", NESTED).actions[2];
-    expect(fill.target).to.match(
-      /^getByLabel\('Email Address', \{ exact: true \}\)\.filter\(\{ visible: true \}\) = "/,
-    );
+    const fill = json("show", LOGIN).actions[6];
+    expect(fill.target).to.match(/^getByLabel\('Password'\) = /);
     expect(fill.selector).to.match(/^internal:label=/);
-    const password = json("show", NESTED).actions[4];
-    expect(password.target).to.match(/= <redacted>$/);
   });
 
   it("step shows locator, selector and value", () => {
-    const out = json("step", NESTED, "3");
-    expect(out.params.locator).to.match(/^getByLabel\(/);
-    expect(out.params.selector).to.match(/^internal:label=/);
-    expect(out.params.value).to.be.a("string").and.not.equal("<redacted>");
-    expect(json("step", NESTED, "5").params.value).to.equal("<redacted>");
+    const password = json("step", LOGIN, "7");
+    expect(password.params.locator).to.equal("getByLabel('Password')");
+    expect(password.params.selector).to.match(/^internal:label=/);
+    expect(password.params.value).to.equal("<redacted>");
+    expect(json("step", LOGIN, "6").params.value).to.equal("a@b.c");
   });
 
   it("no output mode reveals a typed password", () => {
-    // local-login types "pw" into #password (step 7); the nested-groups
-    // fixture types a fake password into a password field (step 5)
+    // local-login types a fake password into a password field (step 7),
+    // in both trace formats
     const run = (...args) =>
       spawnSync(process.execPath, ["bin/cli.js", ...args], {
         cwd: ROOT,
@@ -180,11 +176,10 @@ describe("show/step targets", () => {
       run("dom", trace, "--step", step, "--after"),
       run("dom", trace, "--step", step, "--after", "--format", "json"),
     ];
-    for (const out of outputs(LOGIN, "7")) {
-      expect(out).to.not.match(/"pw"|\\"pw\\"|Value:\s+pw\b|value="pw"/);
-    }
-    for (const out of outputs(NESTED, "5")) {
-      expect(out).to.not.include("FakePassword123!");
+    for (const trace of [LOGIN, LOGIN_V8]) {
+      for (const out of outputs(trace, "7")) {
+        expect(out).to.not.include("FakePassword123!");
+      }
     }
     // Non-password values are still shown
     expect(run("step", LOGIN, "6")).to.include('fill("a@b.c")');

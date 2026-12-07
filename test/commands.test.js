@@ -5,13 +5,16 @@ const fs = require("fs");
 const os = require("os");
 const AdmZip = require("adm-zip");
 
-const PASSING_TRACE = path.join(__dirname, "fixtures", "github-signin.zip");
-const FAILING_TRACE = path.join(__dirname, "fixtures", "github-failure.zip");
-const NESTED_GROUPS_TRACE = path.join(
+// Recorded by test/record-local-login.js; see README.md "Test fixtures".
+// Older trace format (Playwright 1.57): passing, and failing at step 10
+const PASSING_TRACE = path.join(
   __dirname,
   "fixtures",
-  "trace-with-nested-groups.zip",
+  "local-login-pass-v8.zip",
 );
+const FAILING_TRACE = path.join(__dirname, "fixtures", "local-login-v8.zip");
+// Current format, with nested test steps and source lines
+const LOGIN_TRACE = path.join(__dirname, "fixtures", "local-login.zip");
 
 function runCommand(cmd) {
   try {
@@ -29,7 +32,8 @@ function runCommand(cmd) {
   }
 }
 
-// FAILING_TRACE minus trace.stacks: a trace with no source information
+// FAILING_TRACE without source information: no trace.stacks, and no call
+// locations in its events (tracing groups record their own)
 let NO_SOURCE_TRACE;
 let noSourceDir;
 before(() => {
@@ -37,6 +41,16 @@ before(() => {
   NO_SOURCE_TRACE = path.join(noSourceDir, "no-source.zip");
   const zip = new AdmZip(FAILING_TRACE);
   zip.deleteFile("trace.stacks");
+  const events = zip
+    .readAsText("trace.trace")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const event = JSON.parse(line);
+      delete event.stack;
+      return JSON.stringify(event);
+    });
+  zip.updateFile("trace.trace", Buffer.from(events.join("\n")));
   zip.writeZip(NO_SOURCE_TRACE);
 });
 after(() => fs.rmSync(noSourceDir, { recursive: true, force: true }));
@@ -47,7 +61,7 @@ describe("CLI Commands", () => {
       const result = runCommand(`node bin/cli.js show ${PASSING_TRACE}`);
 
       expect(result.stdout).to.include("Duration:");
-      expect(result.stdout).to.include("Actions: 5");
+      expect(result.stdout).to.include("Actions: 9");
       expect(result.stdout).to.include("Result: PASSED");
       expect(result.stdout).to.include("✓");
       expect(result.stdout).to.include("|");
@@ -88,19 +102,17 @@ describe("CLI Commands", () => {
     });
 
     it("should show test step groups with proper indentation", () => {
-      const result = runCommand(`node bin/cli.js show ${NESTED_GROUPS_TRACE}`);
+      const result = runCommand(`node bin/cli.js show ${LOGIN_TRACE}`);
 
       expect(result.stdout).to.include("Test Step");
-      expect(result.stdout).to.include("Navigate to Sites page");
-      expect(result.stdout).to.include("→ Look for the tenant name");
-      expect(result.stdout).to.match(/\s{2}Navigate to Sites page/);
-      expect(result.stdout).to.match(/\s{2}→ Look for the tenant name/);
-      expect(result.stdout).to.match(/\s{4}Look for the tenant name/);
+      expect(result.stdout).to.match(/\| Login flow +\|/);
+      expect(result.stdout).to.match(/\| {3}→ Submit credentials +\|/);
+      expect(result.stdout).to.match(/\| {5}Submit credentials +\|/);
     });
 
     it("should include nesting depth in JSON output", () => {
       const result = runCommand(
-        `node bin/cli.js show ${NESTED_GROUPS_TRACE} --format json`,
+        `node bin/cli.js show ${LOGIN_TRACE} --format json`,
       );
 
       expect(result.exitCode).to.equal(0);
@@ -109,27 +121,26 @@ describe("CLI Commands", () => {
       const nestedGroupAction = json.actions.find(
         (a) =>
           a.step_title &&
-          a.step_title === "Look for the tenant name" &&
+          a.step_title === "Submit credentials" &&
           a.nesting_depth === 1,
       );
       expect(nestedGroupAction).to.exist;
       expect(nestedGroupAction.nesting_depth).to.equal(1);
 
       const childOfNestedGroup = json.actions.find(
-        (a) =>
-          a.step_title === "Look for the tenant name" && a.nesting_depth === 2,
+        (a) => a.step_title === "Submit credentials" && a.nesting_depth === 2,
       );
       expect(childOfNestedGroup).to.exist;
       expect(childOfNestedGroup.nesting_depth).to.equal(2);
     });
 
     it("should show Source column in table output", () => {
-      const result = runCommand(`node bin/cli.js show ${NESTED_GROUPS_TRACE}`);
+      const result = runCommand(`node bin/cli.js show ${LOGIN_TRACE}`);
 
       expect(result.stdout).to.include("Source");
-      expect(result.stdout).to.include("e2e_helpers.ex:14");
-      expect(result.stdout).to.include("folders_test.exs:99");
-      expect(result.stdout).to.include("folders_test.exs:103");
+      expect(result.stdout).to.include("record-local-login.js:84");
+      expect(result.stdout).to.include("record-local-login.js:91");
+      expect(result.stdout).to.include("record-local-login.js:97");
     });
 
     it("should show Source column even when trace has no source info", () => {
@@ -141,7 +152,7 @@ describe("CLI Commands", () => {
 
     it("should include source in JSON output when available", () => {
       const result = runCommand(
-        `node bin/cli.js show ${NESTED_GROUPS_TRACE} --format json`,
+        `node bin/cli.js show ${LOGIN_TRACE} --format json`,
       );
 
       expect(result.exitCode).to.equal(0);
@@ -152,8 +163,8 @@ describe("CLI Commands", () => {
       expect(actionWithSource.source).to.have.property("file");
       expect(actionWithSource.source).to.have.property("line");
       expect(actionWithSource.source).to.have.property("column");
-      expect(actionWithSource.source.file).to.include("e2e_helpers.ex");
-      expect(actionWithSource.source.line).to.equal(14);
+      expect(actionWithSource.source.file).to.include("record-local-login.js");
+      expect(actionWithSource.source.line).to.equal(84);
     });
 
     it("should have null source in JSON output when not available", () => {
@@ -190,17 +201,17 @@ describe("CLI Commands", () => {
 
   describe("step", () => {
     it("should show details for specific step", () => {
-      const result = runCommand(`node bin/cli.js step ${PASSING_TRACE} 2`);
+      const result = runCommand(`node bin/cli.js step ${PASSING_TRACE} 4`);
 
-      expect(result.stdout).to.include("Step 2");
+      expect(result.stdout).to.include("Step 4");
       expect(result.stdout).to.include("goto");
       expect(result.stdout).to.include("PASSED");
     });
 
     it("should show error details for failed step", () => {
-      const result = runCommand(`node bin/cli.js step ${FAILING_TRACE} 3`);
+      const result = runCommand(`node bin/cli.js step ${FAILING_TRACE} 10`);
 
-      expect(result.stdout).to.include("Step 3");
+      expect(result.stdout).to.include("Step 10");
       expect(result.stdout).to.include("FAILED");
       expect(result.stdout).to.include("Error:");
       expect(result.stdout).to.include("Timeout");
@@ -228,13 +239,10 @@ describe("CLI Commands", () => {
     });
 
     it("should show source location in text output when available", () => {
-      const result = runCommand(
-        `node bin/cli.js step ${NESTED_GROUPS_TRACE} 10`,
-      );
+      const result = runCommand(`node bin/cli.js step ${LOGIN_TRACE} 10`);
 
       expect(result.stdout).to.include("Source:");
-      expect(result.stdout).to.include("folders_test.exs:99");
-      expect(result.stdout).to.match(/Source:.*folders_test\.exs:99/);
+      expect(result.stdout).to.match(/Source:.*record-local-login\.js:97/);
     });
 
     it("should show '(Not captured)' when source not available", () => {
@@ -246,7 +254,7 @@ describe("CLI Commands", () => {
 
     it("should include source in JSON output when available", () => {
       const result = runCommand(
-        `node bin/cli.js step ${NESTED_GROUPS_TRACE} 2 --format json`,
+        `node bin/cli.js step ${LOGIN_TRACE} 2 --format json`,
       );
 
       expect(result.exitCode).to.equal(0);
@@ -256,8 +264,8 @@ describe("CLI Commands", () => {
       expect(json.source).to.have.property("file");
       expect(json.source).to.have.property("line");
       expect(json.source).to.have.property("column");
-      expect(json.source.file).to.include("e2e_helpers.ex");
-      expect(json.source.line).to.equal(14);
+      expect(json.source.file).to.include("record-local-login.js");
+      expect(json.source.line).to.equal(86);
     });
 
     it("should have null source in JSON output when not available", () => {
@@ -308,11 +316,11 @@ describe("CLI Commands", () => {
 
     it("should show DOM with --action flag", () => {
       const result = runCommand(
-        `node bin/cli.js dom ${PASSING_TRACE} --step 4 --action`,
+        `node bin/cli.js dom ${PASSING_TRACE} --step 8 --action`,
       );
 
       expect(result.exitCode).to.equal(0);
-      expect(result.stdout).to.include("DOM at step 4 (action)");
+      expect(result.stdout).to.include("DOM at step 8 (action)");
       expect(result.stdout).to.include("<");
     });
 
@@ -394,7 +402,7 @@ describe("CLI Commands", () => {
 
   describe("screenshot", () => {
     const outputDir = path.join(__dirname, "tmp");
-    const EXAMPLE_TRACE = path.join(__dirname, "fixtures", "example_com.zip");
+    const SCREENSHOT_TRACE = LOGIN_TRACE;
 
     beforeEach(() => {
       if (!fs.existsSync(outputDir)) {
@@ -410,7 +418,7 @@ describe("CLI Commands", () => {
 
     it("should list screenshots for a step", () => {
       const result = runCommand(
-        `node bin/cli.js screenshot ${EXAMPLE_TRACE} --step 2 --list`,
+        `node bin/cli.js screenshot ${SCREENSHOT_TRACE} --step 2 --list`,
       );
 
       expect(result.exitCode).to.equal(0);
@@ -423,7 +431,7 @@ describe("CLI Commands", () => {
 
     it("should list screenshots in JSON format", () => {
       const result = runCommand(
-        `node bin/cli.js screenshot ${EXAMPLE_TRACE} --step 2 --list --format json`,
+        `node bin/cli.js screenshot ${SCREENSHOT_TRACE} --step 2 --list --format json`,
       );
 
       expect(result.exitCode).to.equal(0);
@@ -453,7 +461,7 @@ describe("CLI Commands", () => {
 
     it("should extract screenshot by step and index", () => {
       const result = runCommand(
-        `node bin/cli.js screenshot ${EXAMPLE_TRACE} --step 2 --index 2 --output ${outputDir}`,
+        `node bin/cli.js screenshot ${SCREENSHOT_TRACE} --step 2 --index 2 --output ${outputDir}`,
       );
 
       expect(result.exitCode).to.equal(0);
@@ -466,7 +474,7 @@ describe("CLI Commands", () => {
 
     it("should require --step option", () => {
       const result = runCommand(
-        `node bin/cli.js screenshot ${EXAMPLE_TRACE} --list`,
+        `node bin/cli.js screenshot ${SCREENSHOT_TRACE} --list`,
       );
 
       expect(result.exitCode).to.not.equal(0);
@@ -477,7 +485,7 @@ describe("CLI Commands", () => {
 
     it("should require either --list or --index", () => {
       const result = runCommand(
-        `node bin/cli.js screenshot ${EXAMPLE_TRACE} --step 2`,
+        `node bin/cli.js screenshot ${SCREENSHOT_TRACE} --step 2`,
       );
 
       expect(result.exitCode).to.not.equal(0);
@@ -486,7 +494,7 @@ describe("CLI Commands", () => {
 
     it("should not allow both --list and --index", () => {
       const result = runCommand(
-        `node bin/cli.js screenshot ${EXAMPLE_TRACE} --step 2 --list --index 1`,
+        `node bin/cli.js screenshot ${SCREENSHOT_TRACE} --step 2 --list --index 1`,
       );
 
       expect(result.exitCode).to.not.equal(0);
@@ -497,7 +505,7 @@ describe("CLI Commands", () => {
 
     it("should validate index range", () => {
       const result = runCommand(
-        `node bin/cli.js screenshot ${EXAMPLE_TRACE} --step 2 --index 999`,
+        `node bin/cli.js screenshot ${SCREENSHOT_TRACE} --step 2 --index 999`,
       );
 
       expect(result.exitCode).to.not.equal(0);
@@ -507,7 +515,7 @@ describe("CLI Commands", () => {
 
     it("should require --index for --base64", () => {
       const result = runCommand(
-        `node bin/cli.js screenshot ${EXAMPLE_TRACE} --step 2 --base64`,
+        `node bin/cli.js screenshot ${SCREENSHOT_TRACE} --step 2 --base64`,
       );
 
       expect(result.exitCode).to.not.equal(0);
@@ -518,7 +526,7 @@ describe("CLI Commands", () => {
 
     it("should output base64 data URI with --base64 flag", () => {
       const result = runCommand(
-        `node bin/cli.js screenshot ${EXAMPLE_TRACE} --step 2 --index 2 --base64 2>&1`,
+        `node bin/cli.js screenshot ${SCREENSHOT_TRACE} --step 2 --index 2 --base64 2>&1`,
       );
 
       expect(result.exitCode).to.equal(0);
@@ -530,7 +538,7 @@ describe("CLI Commands", () => {
 
     it("should handle invalid step number", () => {
       const result = runCommand(
-        `node bin/cli.js screenshot ${EXAMPLE_TRACE} --step 999 --list`,
+        `node bin/cli.js screenshot ${SCREENSHOT_TRACE} --step 999 --list`,
       );
 
       expect(result.exitCode).to.not.equal(0);

@@ -2,8 +2,12 @@ const { expect } = require("chai");
 const path = require("path");
 const Trace = require("../lib/trace");
 
-const PASSING_TRACE = path.join(__dirname, "fixtures", "github-signin.zip");
-const FAILING_TRACE = path.join(__dirname, "fixtures", "github-failure.zip");
+const PASSING_TRACE = path.join(
+  __dirname,
+  "fixtures",
+  "local-login-pass-v8.zip",
+);
+const FAILING_TRACE = path.join(__dirname, "fixtures", "local-login-v8.zip");
 
 describe("Trace", () => {
   describe("load()", () => {
@@ -41,7 +45,7 @@ describe("Trace", () => {
       const trace = new Trace(PASSING_TRACE);
       trace.load();
 
-      expect(trace.actions.length).to.equal(5);
+      expect(trace.actions.length).to.equal(9);
 
       trace.actions.forEach((action) => {
         expect(action).to.have.property("method");
@@ -57,7 +61,7 @@ describe("Trace", () => {
       trace.load();
 
       const passed = trace.actions.filter((a) => a.status === "passed");
-      expect(passed.length).to.equal(5);
+      expect(passed.length).to.equal(9);
     });
 
     it("should detect failed actions", () => {

@@ -8,7 +8,7 @@ const Trace = require("../lib/trace");
 
 const ROOT = path.join(__dirname, "..");
 const CLI = path.join(ROOT, "bin", "cli.js");
-const TRACE = path.join(__dirname, "fixtures", "github-signin.zip"); // 5 actions
+const TRACE = path.join(__dirname, "fixtures", "local-login-pass-v8.zip");
 
 // Run the CLI without a shell; returns stdout as a Buffer for binary checks
 function cli(args, env = {}) {

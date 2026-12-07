@@ -1,4 +1,4 @@
-// Records test/fixtures/multi-page.zip with the installed Playwright version.
+// Records test/fixtures/multi-page.zip (or the given output file).
 // Deterministic and offline: serves pages from a local server.
 // Covers two tabs (screencast frames from both), an iframe, a console error
 // logged 1.5s after a click, a 500 response from the second tab, and a
@@ -11,12 +11,18 @@
 //   4 waitForTimeout 2000     9 click button in iframe (tab 1)
 //   5 newPage (tab 2)        10 click #loadd (tab 1, typo) -> fails
 //
-// Usage: node test/record-multi-page.js
+// Records with the installed Playwright unless PWTRACE_PLAYWRIGHT points to
+// another Playwright package directory, e.g. to record the older trace
+// format with Playwright 1.57 (see "Test fixtures" in README.md).
+//
+// Usage: node test/record-multi-page.js [output.zip]
 const http = require("http");
 const path = require("path");
-const { chromium } = require("playwright");
+const { chromium } = require(process.env.PWTRACE_PLAYWRIGHT || "playwright");
 
-const OUT = path.join(__dirname, "fixtures", "multi-page.zip");
+const OUT = path.resolve(
+  process.argv[2] || path.join(__dirname, "fixtures", "multi-page.zip"),
+);
 
 const HOME = `<!doctype html>
 <html><head><title>Home</title></head>

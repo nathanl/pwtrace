@@ -526,7 +526,25 @@ npm link
 
 ### Test fixtures
 
-Traces in `test/fixtures/` are recorded by the `test/record-*.js` scripts. `test/fixtures/local-login.zip` comes from `node test/record-local-login.js`, which serves a page locally (no network needed) using the installed Playwright version. Re-record it after upgrading Playwright to check that the trace format is still supported. The other scripts load live websites, so their output varies.
+Traces in `test/fixtures/` are recorded by `test/record-local-login.js` and `test/record-multi-page.js`. Both serve their pages from a local server, so recording needs no network and gives the same steps every time. Each fixture's trace format comes from the Playwright version that recorded it:
+
+| Fixture                   | Recorded with                     | Command                                                                                                 |
+| ------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `local-login.zip`         | installed Playwright (format v10) | `node test/record-local-login.js`                                                                       |
+| `multi-page.zip`          | installed Playwright (format v10) | `node test/record-multi-page.js`                                                                        |
+| `local-login-v8.zip`      | Playwright 1.57 (format v8)       | `PWTRACE_PLAYWRIGHT=<dir> node test/record-local-login.js test/fixtures/local-login-v8.zip`             |
+| `local-login-pass-v8.zip` | Playwright 1.57 (format v8)       | `PWTRACE_PLAYWRIGHT=<dir> node test/record-local-login.js --pass test/fixtures/local-login-pass-v8.zip` |
+
+`PWTRACE_PLAYWRIGHT` is the directory of another Playwright package. To set one up outside the repo:
+
+```bash
+mkdir /tmp/pw157 && cd /tmp/pw157 && npm init -y && npm install playwright@1.57.0
+npx playwright install chromium
+# then, back in the repo:
+PWTRACE_PLAYWRIGHT=/tmp/pw157/node_modules/playwright node test/record-local-login.js test/fixtures/local-login-v8.zip
+```
+
+Re-record the current-format fixtures after upgrading Playwright to check that pwtrace still reads them. Tests check the source lines of the recorders' calls, so re-record all four login fixtures after editing `test/record-local-login.js`.
 
 ## License
 
