@@ -7,8 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Support for traces from newer Playwright versions (trace format v10, tested with Playwright 1.65), which store screencast frames under `screencast/` and identify DOM snapshots by call ID and phase
+- `test/record-local-login.js` records a deterministic, offline fixture trace (`test/fixtures/local-login.zip`)
+
 ### Fixed
 
+- **Security**: `network` now actually redacts sensitive headers (Authorization, Cookie, Set-Cookie, etc.). Playwright stores headers as `{ name, value }` lists, which the redaction never handled, so their values were printed in full
+- `dom`: snapshots that reference parts of earlier snapshots are now resolved into the full DOM. Previously these were treated as empty (falling back to a different phase, e.g. showing the "after" DOM when "before" was requested) or rendered with parts of the page missing
+- `step` now shows the screenshot taken before the step; a time-unit mismatch meant it never did
+- `summary` and `screenshot` no longer count images loaded by the page (e.g. JPEG assets) as screenshots
 - Global `--max-entries`, `--max-entry-size` and `--max-total` flags now take effect; previously they were silently ignored. Environment variables are also now read when a trace is opened rather than when the module loads
 - Exit codes now match the documentation: 2 when a trace can't be read or parsed, 3 when a step is not found (previously every error exited with 1)
 - `screenshot --binary` and `--base64`: warnings about suspicious image sizes now go to stderr instead of corrupting the image data on stdout
@@ -18,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **BREAKING**: Requires Node.js 22.12 or later (Node 18 and 20 are end-of-life)
+- Updated dependencies: commander 15, adm-zip 0.6; dev: Playwright 1.65, mocha 12, chai 6.3, prettier 3.10
+- Extra positional arguments are now rejected (e.g. `pwtrace show trace.zip extra`)
 - **BREAKING**: The global `--max-size` flag is renamed to `--max-total`, matching the README and the `PWTRACE_MAX_TOTAL_UNCOMPRESSED` environment variable (`--max-size` never worked)
 - Invalid numeric arguments (`step` number, `--step`, `--index`, limit flags) and unknown `console --level` values are now rejected with exit code 1; previously some were silently accepted
 - `screenshot` now validates its options before reading the trace
