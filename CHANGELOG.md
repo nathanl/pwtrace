@@ -82,6 +82,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Faster on long traces: `show`, `step`, `network`, `compare` and other commands no longer slow down with the square of the trace's length. On a trace of 11,000 actions and 20,000 requests, `show` went from 5.0s to 0.3s, `step` and `network` from 2.1s to 0.3s, and `compare` from 4.8s to 0.8s. Output is unchanged
 - A missing source location shows as "—" in `show` (was "(Not captured)"), and as "not recorded in the trace" in `step`. When pwtrace falls back to the line of the test step a call is in (the trace has none for the call itself), `show` marks it with `*` and a footnote, `step` says so, and JSON has `source_from_group`
 - `dom`'s simplified HTML keeps test ID attributes (`data-testid`, `data-test-id`, `data-test`, `data-qa`, `data-cy`), and in `--selector` and `--interactive` listings is labelled "HTML (main attributes only)", since "Attributes" above it lists every one
 - `dom --action`, for a step with no action snapshot, suggests `--after` or the default (before) snapshot
