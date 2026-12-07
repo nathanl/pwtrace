@@ -538,10 +538,10 @@ Timing (waiting steps that took 2× as long and 200ms+ more):
   expect #status to.have.text: A step 5 100ms, B step 7 2.0s
 ```
 
-Step numbers differ between runs (a check retried until it passes runs a different number of times), so steps are matched by what they did: their test step, action, and locator or URL. Typed values, IDs in URLs and ports are ignored. Repeats in a row count as one, shown with a count (`×3`). Then:
+Step numbers differ between runs (a check retried until it passes runs a different number of times), so steps are matched by what they did: their test step, action, and locator or URL. Typed values, ports, queries and values that change from run to run (emails, UUIDs, long numbers, random tokens, in URLs and in test step titles such as `Log in as user_123@example.com`) are ignored. Repeats in a row count as one, shown with a count (`×3`). Then:
 
 - **First difference**: the first step only one run did, or that passed in one and failed in the other, with the steps around it.
-- **Order changed**: responses, failed requests and console errors that happened during a different matched step in each run. Every run's timing differs, but a race shows up as a change of order: in A the update arrived before the check, in B after it started. Those that came before the failing step in only one run are listed first and marked.
+- **Order changed**: responses, failed requests and console errors that happened during a different matched step in each run (events during a step only one run did aren't counted). Every run's timing differs, but a race shows up as a change of order: in A the update arrived before the check, in B after it started. Those that came before the failing step in only one run are listed first and marked.
 - **Only in A / Only in B**: responses and failed requests one run had and the other didn't (for A, only those up to where B failed), and console errors only B had.
 - **Timing**: waiting steps (assertions, navigation, waits) that took at least twice as long and 200ms more in one run. Smaller changes are normal variation.
 

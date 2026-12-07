@@ -547,8 +547,8 @@ program
      expect #status to.have.text: A step 5 100ms, B step 7 2.0s
 
  Step numbers differ between runs, so steps are matched by what they did:
- their test step, action and locator or URL (typed values, IDs in URLs
- and ports are ignored). Repeats in a row, e.g. a check retried until it
+ their test step, action and locator or URL (typed values, ports,
+ queries, and emails, IDs and tokens in URLs and step titles are ignored). Repeats in a row, e.g. a check retried until it
  passes, count as one ("×3").
 
  The sections, each shown only when it has something to say:

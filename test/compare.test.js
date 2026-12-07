@@ -169,6 +169,73 @@ describe("compare", () => {
     ]);
   });
 
+  describe("values that change each run", () => {
+    // Both runs: a test step titled with a fresh username, with a fill and
+    // a check in it; a websocket with a random CSRF token in its query;
+    // the check fails in B
+    const login = (user, token, fails, extraPoll) => {
+      const group = `c@${++n}`;
+      const events = [
+        {
+          type: "before",
+          callId: group,
+          startTime: 10,
+          method: "tracingGroup",
+          title: `Log in as ${user}@example.com`,
+        },
+        { type: "after", callId: group, endTime: 900 },
+        ...call(20, 30, "fill", { selector: "#user", value: user }).map(
+          (e) => ({ ...e, parentId: group }),
+        ),
+      ];
+      if (extraPoll) {
+        events.push(
+          ...call(40, 50, "evaluateExpression", { expression: "url()" }).map(
+            (e) => ({ ...e, parentId: group }),
+          ),
+        );
+      }
+      events.push(
+        ...call(
+          60,
+          fails ? 800 : 100,
+          "expect",
+          { selector: "#status", expression: "to.be.visible", timeout: 700 },
+          fails ? "Expect failed" : null,
+        ).map((e) => ({ ...e, parentId: group })),
+      );
+      return makeTrace(`login-${user}`, events, [
+        [
+          `wss://app.test/live/websocket?_csrf_token=${token}&vsn=2.0.0`,
+          25,
+          101,
+        ],
+        // During the poll in B, which A doesn't have
+        ["https://app.test/api/ping", 45, 200],
+      ]);
+    };
+
+    it("are ignored when matching steps and requests", () => {
+      const a = login("user_-5764120", "Zk3x9QpLm2", false, false);
+      const b = login("user_-9911873", "Ab7Yt2RrW1", true, true);
+      const out = JSON.parse(cli("compare", a, b, "--format", "json").stdout);
+      // The group, fill and check match; only B's extra poll doesn't
+      expect(out.steps).to.deep.equal({
+        matched: 3,
+        only_in_a: 0,
+        only_in_b: 1,
+      });
+      // The websocket is the same in both
+      const labels = [...out.only_in_a, ...out.only_in_b].map((e) => e.event);
+      expect(labels.some((l) => l.includes("websocket"))).to.equal(false);
+      // The ping happened during the poll only B did: not "order changed"
+      expect(out.order_changed).to.deep.equal([]);
+      // The first difference is the poll only B did, inside the group
+      const text = cli("compare", a, b).stdout;
+      expect(text).to.match(/^ +\| — +\| 3 +\| ✓ evaluateExpression/m);
+    });
+  });
+
   it("says when two runs did the same", () => {
     const pass = path.join(FIXTURES, "local-login-pass.zip");
     const text = cli("compare", pass, pass).stdout;
