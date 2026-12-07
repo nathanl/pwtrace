@@ -40,13 +40,17 @@ describe("compare", () => {
       "trace.network",
       Buffer.from(
         requests
-          .map(([url, time, status]) =>
+          .map(([url, time, status, failure]) =>
             JSON.stringify({
               type: "resource-snapshot",
               snapshot: {
                 _monotonicTime: time,
                 request: { method: "GET", url, headers: [] },
-                response: { status, headers: [] },
+                response: {
+                  status,
+                  headers: [],
+                  ...(failure && { _failureText: failure }),
+                },
                 time: 5,
               },
             }),
@@ -121,7 +125,12 @@ describe("compare", () => {
     expect(out.a.result).to.equal("PASSED");
     expect(out.b.result).to.equal("FAILED");
     // goto, the polling run (×3 vs ×5), expect
-    expect(out.steps).to.deep.equal({ matched: 3, only_in_a: 0, only_in_b: 0 });
+    expect(out.steps).to.deep.equal({
+      matched: 3,
+      only_in_a: 0,
+      only_in_b: 0,
+      with_different_values: 0,
+    });
     // The first difference is the check, passing in A and failing in B
     const { context, row } = out.first_difference;
     expect(row).to.equal(2);
@@ -173,7 +182,7 @@ describe("compare", () => {
     // Both runs: a test step titled with a fresh username, with a fill and
     // a check in it; a websocket with a random CSRF token in its query;
     // the check fails in B
-    const login = (user, token, fails, extraPoll) => {
+    const login = (user, token, fails, extraPoll, place, imageError) => {
       const group = `c@${++n}`;
       const events = [
         {
@@ -188,6 +197,12 @@ describe("compare", () => {
           (e) => ({ ...e, parentId: group }),
         ),
       ];
+      // A link named with generated data
+      events.push(
+        ...call(32, 35, "click", {
+          selector: `internal:role=link[name="${place}"i]`,
+        }).map((e) => ({ ...e, parentId: group })),
+      );
       if (extraPoll) {
         events.push(
           ...call(40, 50, "evaluateExpression", { expression: "url()" }).map(
@@ -212,19 +227,59 @@ describe("compare", () => {
         ],
         // During the poll in B, which A doesn't have
         ["https://app.test/api/ping", 45, 200],
+        // Fails in both runs, differently
+        ["https://app.test/img/photo.png", 33, -1, imageError],
       ]);
     };
 
     it("are ignored when matching steps and requests", () => {
-      const a = login("user_-5764120", "Zk3x9QpLm2", false, false);
-      const b = login("user_-9911873", "Ab7Yt2RrW1", true, true);
+      const a = login(
+        "user_-5764120",
+        "Zk3x9QpLm2",
+        false,
+        false,
+        "Alpha Town 14562",
+        "net::ERR_BLOCKED_BY_ORB",
+      );
+      const b = login(
+        "user_-9911873",
+        "Ab7Yt2RrW1",
+        true,
+        true,
+        "Beta 16834",
+        "net::ERR_ABORTED",
+      );
       const out = JSON.parse(cli("compare", a, b, "--format", "json").stdout);
-      // The group, fill and check match; only B's extra poll doesn't
+      // The group, fill, link click (named differently) and check match;
+      // only B's extra poll doesn't
       expect(out.steps).to.deep.equal({
-        matched: 3,
+        matched: 4,
         only_in_a: 0,
         only_in_b: 1,
+        with_different_values: 1,
       });
+      // The check passed in A and failed in B
+      expect(out.outcome_differs).to.deep.equal({
+        a_step: 4,
+        b_step: 5,
+        method: "expect",
+        a_status: "passed",
+        b_status: "failed",
+        a_duration_ms: 40,
+        b_duration_ms: 740,
+        timeout_ms: 700,
+      });
+      // The image failed in both runs, with a different error: one entry
+      expect(out.different_result).to.deep.equal([
+        {
+          request: "GET https://app.test/img/photo.png",
+          count: 1,
+          a: "✗ net::ERR_BLOCKED_BY_ORB",
+          b: "✗ net::ERR_ABORTED",
+          a_steps: [3],
+          b_steps: [3],
+        },
+      ]);
       // The websocket is the same in both
       const labels = [...out.only_in_a, ...out.only_in_b].map((e) => e.event);
       expect(labels.some((l) => l.includes("websocket"))).to.equal(false);
@@ -232,7 +287,23 @@ describe("compare", () => {
       expect(out.order_changed).to.deep.equal([]);
       // The first difference is the poll only B did, inside the group
       const text = cli("compare", a, b).stdout;
-      expect(text).to.match(/^ +\| — +\| 3 +\| ✓ evaluateExpression/m);
+      expect(text).to.match(/^ +\| — +\| 4 +\| ✓ evaluateExpression/m);
+      expect(text).to.include(
+        "Steps: 4 matched (1 with different values, marked ≈), 0 only in A, 1 only in B",
+      );
+      expect(text).to.match(
+        /^ 3 +\| ✓ click getByRole\('link', \{ name: 'Alpha Town 14562' \}\) .*\| ≈ 3 +\| ✓ click getByRole\('link', \{ name: 'Beta 16834' \}\)/m,
+      );
+      expect(text).to.include(
+        "Outcome differs at A step 4, B step 5: expect #status to.be.visible\n" +
+          "  A: ✓ passed in 40ms (6% of its 700ms timeout)\n" +
+          "  B: ✗ failed in 740ms (106% of its 700ms timeout): Expected #status to be visible (timed out after 700ms)\n",
+      );
+      expect(text).to.include(
+        "Different result (the same request in both runs):\n" +
+          "  GET https://app.test/img/photo.png: A ✗ net::ERR_BLOCKED_BY_ORB (step 3), B ✗ net::ERR_ABORTED (step 3)\n",
+      );
+      expect(text).not.to.include("Only in A");
     });
   });
 

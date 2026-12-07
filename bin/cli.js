@@ -543,21 +543,33 @@ program
      GET http://127.0.0.1/api/status/* → 200: A step 2, B step 7  ← before
      the failing step in one run only
 
+   Outcome differs at A step 5, B step 7: expect #status to.have.text
+     A: ✓ passed in 100ms (5% of its 2.0s timeout)
+     B: ✗ failed in 2.0s (100% of its 2.0s timeout): Expected ...
+
    Timing (waiting steps that took 2× as long and 200ms+ more):
      expect #status to.have.text: A step 5 100ms, B step 7 2.0s
 
  Step numbers differ between runs, so steps are matched by what they did:
- their test step, action and locator or URL (typed values, ports,
- queries, and emails, IDs and tokens in URLs and step titles are ignored). Repeats in a row, e.g. a check retried until it
- passes, count as one ("×3").
+ their test step, action and locator or URL. Typed values, ports,
+ queries, and emails, IDs and tokens in URLs and step titles are
+ ignored. Repeats in a row, e.g. a check retried until it passes, count
+ as one ("×3"). Steps at the same point that differ only in quoted text
+ (e.g. a link named with generated data) are matched too, marked "≈".
 
  The sections, each shown only when it has something to say:
    First difference   The first step only one run did, or that passed in
                       one and failed in the other, with the steps around it
+   Outcome differs    The first matched step that passed in one run and
+                      failed in the other, with its duration and share of
+                      its timeout in each: little to spare in A and a
+                      timeout in B points to a timing threshold
    Order changed      Responses, failed requests and console errors that
                       happened during a different (matched) step: a race
                       shows up as order, not duration. Those that came
                       before the failing step in only one run are marked
+   Different result   The same request with a different result in each
+                      run (e.g. a different error), grouped
    Only in A / B      Responses and failed requests one run had and the
                       other didn't (for A, up to where B failed), and
                       console errors only B had

@@ -531,6 +531,10 @@ First difference:
  2–4 | ✓ evaluateExpression ready() (10ms) ×3  | 2–6 | ✓ evaluateExpression ready() (10ms) ×5
  5   | ✓ expect #status to.have.text (100ms)   | 7   | ✗ expect #status to.have.text (2.0s)
 
+Outcome differs at A step 5, B step 7: expect #status to.have.text
+  A: ✓ passed in 100ms (5% of its 2.0s timeout)
+  B: ✗ failed in 2.0s (100% of its 2.0s timeout): Expected #status to have text (timed out after 2000ms)
+
 Order changed (happened at a different point among the matched steps):
   GET http://127.0.0.1/api/status/* → 200: A step 2, B step 7  ← before the failing step in one run only
 
@@ -538,16 +542,18 @@ Timing (waiting steps that took 2× as long and 200ms+ more):
   expect #status to.have.text: A step 5 100ms, B step 7 2.0s
 ```
 
-Step numbers differ between runs (a check retried until it passes runs a different number of times), so steps are matched by what they did: their test step, action, and locator or URL. Typed values, ports, queries and values that change from run to run (emails, UUIDs, long numbers, random tokens, in URLs and in test step titles such as `Log in as user_123@example.com`) are ignored. Repeats in a row count as one, shown with a count (`×3`). Then:
+Step numbers differ between runs (a check retried until it passes runs a different number of times), so steps are matched by what they did: their test step, action, and locator or URL. Typed values, ports, queries and values that change from run to run (emails, UUIDs, long numbers, random tokens, in URLs and in test step titles such as `Log in as user_123@example.com`) are ignored. Repeats in a row count as one, shown with a count (`×3`). Steps at the same point that differ only in quoted text, such as a link named with data generated each run (`getByRole('link', { name: 'Alpha Town 14562' })` against `'Beta 16834'`), are matched too, marked `≈`. Then:
 
 - **First difference**: the first step only one run did, or that passed in one and failed in the other, with the steps around it.
+- **Outcome differs**: the first matched step that passed in one run and failed in the other, with how long it took in each and how much of its timeout that was. A step that passed with little to spare in A and timed out in B points to a timing threshold rather than a change of order.
 - **Order changed**: responses, failed requests and console errors that happened during a different matched step in each run (events during a step only one run did aren't counted). Every run's timing differs, but a race shows up as a change of order: in A the update arrived before the check, in B after it started. Those that came before the failing step in only one run are listed first and marked.
+- **Different result**: the same request in both runs with a different result, e.g. failing with a different error, grouped.
 - **Only in A / Only in B**: responses and failed requests one run had and the other didn't (for A, only those up to where B failed), and console errors only B had.
 - **Timing**: waiting steps (assertions, navigation, waits) that took at least twice as long and 200ms more in one run. Smaller changes are normal variation.
 
 Sections with nothing to report are left out. For a closer look, use `step`, `dom` and `network` on each trace with the step numbers shown. A step that passed close to its timeout in the passing run is a likely cause too: see [Close to timeout](#close-to-timeout).
 
-JSON has `a` and `b` (file, result, duration, actions), `steps` (counts), `first_difference` (its row and the rows around it), `order_changed`, `only_in_a`, `only_in_b` and `timing`.
+JSON has `a` and `b` (file, result, duration, actions), `steps` (counts, including `with_different_values`), `first_difference` (its row and the rows around it, each with `similar`), `outcome_differs`, `order_changed`, `different_result`, `only_in_a`, `only_in_b` and `timing`.
 
 **Options:**
 
