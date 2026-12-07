@@ -21,6 +21,7 @@ You could probably use it for other CLI workflows too.
 - Extract screenshots at a step or failure (`screenshot`)
 - Network request table or JSON (`network`)
 - Many traces at once, sorted by what went wrong (`triage`)
+- Two runs of a test compared, to find why one failed (`compare`)
 - JSON output for most commands for programmatic use
 
 ## Requirements
@@ -506,6 +507,52 @@ A trace that can't be read doesn't stop the others: it's listed as UNREADABLE, w
 - `--failed` - List only traces that failed or couldn't be read
 - `--wide` - Show the table in full instead of cutting it to fit the terminal
 - `--format <format>` - Output format: `table` (or `text`), `json` (default: `table`)
+
+### `compare <a> <b>` - Two runs of the same test
+
+Compares two traces of the same test, usually a passing run (A) and a failing one (B), to find what happened differently: the quickest route to the cause of a flaky test.
+
+```bash
+pwtrace compare passing.zip failing.zip
+```
+
+Output:
+
+```
+A: passing.zip  190ms, 5 actions  PASSED
+B: failing.zip  2.1s, 7 actions  FAILED at step 7: Expected #status to have text (timed out after 2000ms)
+
+Steps: 3 matched, 0 only in A, 0 only in B (matched by test step, action and locator; repeats count once)
+
+First difference:
+ A # | A                                       | B # | B
+───────────────────────────────────────────────────────────────────────────────────────────────
+ 1   | ✓ goto http://127.0.0.1:4001/app (10ms) | 1   | ✓ goto http://127.0.0.1:4002/app (10ms)
+ 2–4 | ✓ evaluateExpression ready() (10ms) ×3  | 2–6 | ✓ evaluateExpression ready() (10ms) ×5
+ 5   | ✓ expect #status to.have.text (100ms)   | 7   | ✗ expect #status to.have.text (2.0s)
+
+Order changed (happened at a different point among the matched steps):
+  GET http://127.0.0.1/api/status/* → 200: A step 2, B step 7  ← before the failing step in one run only
+
+Timing (waiting steps that took 2× as long and 200ms+ more):
+  expect #status to.have.text: A step 5 100ms, B step 7 2.0s
+```
+
+Step numbers differ between runs (a check retried until it passes runs a different number of times), so steps are matched by what they did: their test step, action, and locator or URL. Typed values, IDs in URLs and ports are ignored. Repeats in a row count as one, shown with a count (`×3`). Then:
+
+- **First difference**: the first step only one run did, or that passed in one and failed in the other, with the steps around it.
+- **Order changed**: responses, failed requests and console errors that happened during a different matched step in each run. Every run's timing differs, but a race shows up as a change of order: in A the update arrived before the check, in B after it started. Those that came before the failing step in only one run are listed first and marked.
+- **Only in A / Only in B**: responses and failed requests one run had and the other didn't (for A, only those up to where B failed), and console errors only B had.
+- **Timing**: waiting steps (assertions, navigation, waits) that took at least twice as long and 200ms more in one run. Smaller changes are normal variation.
+
+Sections with nothing to report are left out. For a closer look, use `step`, `dom` and `network` on each trace with the step numbers shown. A step that passed close to its timeout in the passing run is a likely cause too: see [Close to timeout](#close-to-timeout).
+
+JSON has `a` and `b` (file, result, duration, actions), `steps` (counts), `first_difference` (its row and the rows around it), `order_changed`, `only_in_a`, `only_in_b` and `timing`.
+
+**Options:**
+
+- `--wide` - Show the table in full instead of cutting it to fit the terminal
+- `--format <format>` - Output format: `text`, `json` (default: `text`)
 
 ## JSON Output
 

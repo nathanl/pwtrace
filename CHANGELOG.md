@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `compare <a> <b>` compares two runs of the same test, e.g. a passing and a failing one. Steps are matched by what they did (test step, action, locator or URL), as step numbers differ between runs; repeats such as polling count once. It shows the first difference side by side, responses, failed requests and console errors that happened at a different point (a race shows up as a change of order, especially across the failing step), those only one run had, and waiting steps whose duration changed by 2× and 200ms or more
 - `triage <paths...>` reads many traces at once (files, or folders searched for `.zip` files) and lists them worst first: unreadable, failed (with the step and why), passed with recovered errors, near timeouts or console errors, then clean passes. `--failed` lists only the failures; JSON has totals and a record per trace
 - `show` and `summary` list actions that passed but used 70% or more of their timeout ("Close to timeout" / "Near timeout"), e.g. `step 27 expect: 4.7s of 5.0s (94%)`: they'd fail on a slightly slower run, so they're likely causes of flaky failures. JSON has `near_timeouts`
 - `show --slowest [n]` lists only the `n` slowest actions (default 10), slowest first, with the test step each is in, to find where a test's time went. Test steps are left out. JSON has just those actions, and `slowest`

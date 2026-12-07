@@ -118,7 +118,7 @@ describe("CLI exit codes", () => {
     });
 
     it("treats a lone word unlike any command as a missing trace file", () => {
-      for (const args of [["mytrace"], ["trace", "--format", "json"]]) {
+      for (const args of [["mytrace"], ["results", "--format", "json"]]) {
         const res = cli(args);
         expect(res.code, args.join(" ")).to.equal(2);
         expect(res.stderr).to.equal(

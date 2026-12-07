@@ -10,6 +10,7 @@ const domCommand = require("../lib/commands/dom");
 const screenshotCommand = require("../lib/commands/screenshot");
 const networkCommand = require("../lib/commands/network");
 const triageCommand = require("../lib/commands/triage");
+const compareCommand = require("../lib/commands/compare");
 const { version } = require("../package.json");
 const { setLimits } = require("../lib/trace");
 const {
@@ -83,6 +84,7 @@ program
    Find element:         pwtrace dom trace.zip --step <N> --selector "#login"
    Network failures:     pwtrace network trace.zip --failed
    Many traces at once:  pwtrace triage test-results/
+   Flaky test:           pwtrace compare passing.zip failing.zip
    JSON for piping:      pwtrace show trace.zip --format json | jq '.actions'
 
  OUTPUT FORMATS:
@@ -510,6 +512,61 @@ program
 `,
   )
   .action(run(triageCommand));
+
+program
+  .command("compare <a> <b>")
+  .description(
+    "Compare two runs of the same test (e.g. passing A, failing B): where they first differ",
+  )
+  .option("--wide", WIDE_HELP)
+  .addOption(formatOption())
+  .addHelpText(
+    "after",
+    `
+ EXAMPLES:
+   pwtrace compare passing.zip failing.zip
+   pwtrace compare passing.zip failing.zip --format json
+
+ OUTPUT:
+   A: passing.zip  190ms, 5 actions  PASSED
+   B: failing.zip  2.1s, 7 actions  FAILED at step 7: Expected #status ...
+
+   Steps: 3 matched, 0 only in A, 0 only in B (matched by test step, ...)
+
+   First difference:
+    A #  | A                                      | B #  | B
+   ──────────────────────────────────────────────────────────────────────
+    2–4  | ✓ evaluateExpression ready() (10ms) ×3 | 2–6  | ✓ ... ×5
+    5    | ✓ expect #status to.have.text (100ms)  | 7    | ✗ ... (2.0s)
+
+   Order changed (happened at a different point among the matched steps):
+     GET http://127.0.0.1/api/status/* → 200: A step 2, B step 7  ← before
+     the failing step in one run only
+
+   Timing (waiting steps that took 2× as long and 200ms+ more):
+     expect #status to.have.text: A step 5 100ms, B step 7 2.0s
+
+ Step numbers differ between runs, so steps are matched by what they did:
+ their test step, action and locator or URL (typed values, IDs in URLs
+ and ports are ignored). Repeats in a row, e.g. a check retried until it
+ passes, count as one ("×3").
+
+ The sections, each shown only when it has something to say:
+   First difference   The first step only one run did, or that passed in
+                      one and failed in the other, with the steps around it
+   Order changed      Responses, failed requests and console errors that
+                      happened during a different (matched) step: a race
+                      shows up as order, not duration. Those that came
+                      before the failing step in only one run are marked
+   Only in A / B      Responses and failed requests one run had and the
+                      other didn't (for A, up to where B failed), and
+                      console errors only B had
+   Timing             Waiting steps (assertions, navigation, waits) that
+                      took 2× as long and 200ms more; smaller changes are
+                      normal variation between runs
+`,
+  )
+  .action(run(compareCommand));
 
 // Apply global limit flags once they have been parsed
 program.hook("preAction", (thisCommand) => {
