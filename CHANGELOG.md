@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `console` says when messages include logged objects or arrays, which the trace only records as the browser's one-level preview (e.g. `{user: Object, n: 3}`), so their contents can't be shown. JSON messages have `object_preview`
 - Playwright Test traces: the zips the test runner writes (`trace: 'on'`, `retain-on-failure`, ...), which hold `test.trace` and a `<n>-trace.trace` per browser context instead of `trace.trace`, were rejected as "missing trace.trace entry". pwtrace now reads them, merging the runner's record into the steps: hooks and `test.step()` blocks appear as test step rows around the actions they ran, assertions with no browser call (e.g. `expect(n).toBe(2)`) are listed, a failed assertion shows the runner's full error (first line in `show`, all of it in `step`), and a test that fails outside any step (an error thrown in the test body, a test timeout) is FAILED, with the error printed by `show` and `summary` and listed in their JSON as `errors_outside_steps`
 - Support for traces from Playwright 1.65.1 and later (trace format v10), which store screencast frames under `screencast/` and identify DOM snapshots by call ID and phase
 - `test/record-local-login.js` records a deterministic, offline fixture trace (`test/fixtures/local-login.zip`)

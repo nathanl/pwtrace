@@ -343,6 +343,46 @@ describe("Edge cases", () => {
     });
   });
 
+  describe("logged objects", () => {
+    // As Chromium records them: primitives have a value, objects only a
+    // shallow preview
+    const log = (text, args, time) => ({
+      type: "console",
+      messageType: "log",
+      text,
+      args,
+      time,
+    });
+    let file;
+    before(() => {
+      file = makeTrace("objects", [
+        ...click("c@1", 10, 100),
+        log("plain", [{ preview: "plain", value: "plain" }], 20),
+        log(
+          "update: {3: , 6: Object}",
+          [
+            { preview: "update:", value: "update:" },
+            { preview: "{3: , 6: Object}" },
+          ],
+          30,
+        ),
+      ]);
+    });
+
+    it("says once that the trace only has a preview of them", () => {
+      const text = cli("console", file).stdout;
+      expect(text).to.include("update: {3: , 6: Object}");
+      expect(text.match(/Note: logged objects/g)).to.have.length(1);
+      const json = JSON.parse(cli("console", file, "--format", "json").stdout);
+      expect(json.map((m) => m.object_preview)).to.deep.equal([false, true]);
+    });
+
+    it("says nothing when no objects were logged", () => {
+      const text = cli("console", LOGIN).stdout;
+      expect(text).not.to.include("Note: logged objects");
+    });
+  });
+
   describe("table width", () => {
     let file;
     before(() => {

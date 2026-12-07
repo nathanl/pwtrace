@@ -205,7 +205,7 @@ Output:
 [error]   2.00s  Uncaught TypeError: Cannot read properties of undefined (reading 'id')
 ```
 
-The time is when the message was logged, in seconds since the trace started. Uncaught page errors (exceptions and unhandled promise rejections) are included as `error` messages starting with `Uncaught`. In JSON output they have `"kind": "pageerror"`.
+The time is when the message was logged, in seconds since the trace started. Logged objects and arrays appear as the trace records them: the browser's preview, one level deep (nested values show as `Object` or `Array(n)`) and only the first few properties. The trace doesn't have their full contents, so the output ends with a note saying so when any were logged; in JSON, such messages have `"object_preview": true`. Uncaught page errors (exceptions and unhandled promise rejections) are included as `error` messages starting with `Uncaught`. In JSON output they have `"kind": "pageerror"`.
 
 **Options:**
 

@@ -244,7 +244,8 @@ program
  
  Times are seconds since the trace started. Uncaught page errors
  (exceptions, unhandled rejections) are included as errors whose text
- starts with "Uncaught".
+ starts with "Uncaught". Logged objects show only the browser's preview
+ (e.g. {user: Object, n: 3}): the trace doesn't have their contents.
 
  LEVELS:
    error    - Errors and failed console.assert calls
