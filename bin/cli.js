@@ -126,7 +126,7 @@ program
  NOTES:
    - "Source" shows the test file:line that made each call, when the trace
      has source info (recorded with tracing option sources: true)
-   - Shows "—" when source info is not available, and "file:line (group)"
+   - Shows "—" when source info is not available, and "file:line*"
      when the trace has only the line of the test step the call is in
    - "Tab" column appears when the trace has more than one page
    - Target shows locators as you'd write them, fill values (passwords
@@ -139,7 +139,8 @@ program
    - A group's (hook's, test step's) title is its Target; the actions in
      it are indented under it in the Action column
    - The table is cut to fit the terminal (160 columns when piped), cells
-     ending in "…"; --wide shows it in full
+     ending in "…"; columns wide for only a few rows are cut first, and
+     Error is left out when nothing failed. --wide shows it in full
    - Result: Playwright Test traces record whether the test failed; for
      other traces, the run FAILED if its last action did. Other failed
      actions are "(recovered)": the test carried on. A test step is ✗

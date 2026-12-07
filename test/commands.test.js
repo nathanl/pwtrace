@@ -80,8 +80,12 @@ describe("CLI Commands", () => {
       expect(result.stdout).to.include("Action");
       expect(result.stdout).to.include("Target");
       expect(result.stdout).to.include("Duration");
-      expect(result.stdout).to.include("Error");
+      // Nothing failed, so there's no Error column
+      expect(result.stdout).to.not.include("Error");
       expect(result.stdout).to.match(/\d+ \| [✓✗]/);
+      expect(
+        runCommand(`node bin/cli.js show ${FAILING_TRACE}`).stdout,
+      ).to.match(/\| Error\n/);
     });
 
     it("should output JSON with --format json", () => {
@@ -146,9 +150,12 @@ describe("CLI Commands", () => {
       const result = runCommand(`node bin/cli.js show ${NO_SOURCE_TRACE}`);
 
       expect(result.stdout).to.include("Source");
-      expect(result.stdout).to.match(/^ 1 +\|.*\| — +\| *$/m);
+      expect(result.stdout).to.match(/^ 1 +\|.*\| — +(\||$)/m);
       expect(result.stdout).to.match(
-        /^ 6 +\|.*\| record-local-login\.js:90 \(group\) +\|/m,
+        /^ 6 +\|.*\| record-local-login\.js:90\* +(\||$)/m,
+      );
+      expect(result.stdout).to.include(
+        "\n* The line of the test step the call is in: the trace has none for the call itself.\n",
       );
       const json = JSON.parse(
         runCommand(`node bin/cli.js show ${NO_SOURCE_TRACE} --format json`)

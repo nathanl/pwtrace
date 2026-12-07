@@ -66,7 +66,7 @@ describe("table", () => {
       assert.strictEqual(lines.length, 4);
       assert.strictEqual(
         lines[0],
-        " Method | URL                          | Status ",
+        " Method | URL                          | Status",
       );
       assert.strictEqual(
         lines[1],
@@ -74,11 +74,11 @@ describe("table", () => {
       );
       assert.strictEqual(
         lines[2],
-        " GET    | http://example.com           | 200    ",
+        " GET    | http://example.com           | 200",
       );
       assert.strictEqual(
         lines[3],
-        " POST   | http://api.example.com/users | 201    ",
+        " POST   | http://api.example.com/users | 201",
       );
     });
 
@@ -118,21 +118,45 @@ describe("table", () => {
       const result = formatTable(headers, rows);
       const lines = result.split("\n");
 
-      assert.strictEqual(lines[0], " A  | B  | C  ");
+      assert.strictEqual(lines[0], " A  | B  | C");
       assert.strictEqual(lines[1], "──────────────");
-      assert.strictEqual(lines[2], " X  | Y  | Z  ");
-      assert.strictEqual(lines[3], " XX | YY | ZZ ");
+      assert.strictEqual(lines[2], " X  | Y  | Z");
+      assert.strictEqual(lines[3], " XX | YY | ZZ");
     });
 
     it("narrows the widest columns to fit maxWidth, ending cut cells in …", () => {
       const headers = ["#", "Target", "Error"];
       const rows = [["1", "x".repeat(50), "e".repeat(30)]];
       const lines = formatTable(headers, rows, { maxWidth: 40 }).split("\n");
-      for (const line of lines) assert.strictEqual(line.length, 40);
+      assert.strictEqual(lines[1].length, 40);
       assert.strictEqual(
         lines[2],
-        ` 1 | ${"x".repeat(14)}… | ${"e".repeat(15)}… `,
+        ` 1 | ${"x".repeat(14)}… | ${"e".repeat(15)}…`,
       );
+    });
+
+    it("first narrows a column that only a few long cells make wide", () => {
+      // Error is empty but for one long cell; Target is long throughout
+      const rows = Array.from({ length: 10 }, (_, i) => [
+        "t".repeat(40),
+        i === 0 ? "e".repeat(40) : "",
+      ]);
+      const lines = formatTable(["Target", "Error"], rows, {
+        maxWidth: 60,
+      }).split("\n");
+      assert.strictEqual(lines[2], ` ${"t".repeat(40)} | ${"e".repeat(14)}…`);
+      assert.strictEqual(lines[3], ` ${"t".repeat(40)} |`);
+    });
+
+    it("leaves no trailing spaces", () => {
+      const lines = formatTable(
+        ["A", "B"],
+        [
+          ["x", ""],
+          ["y", "long"],
+        ],
+      ).split("\n");
+      for (const line of lines) assert.strictEqual(line, line.trimEnd());
     });
 
     it("keeps columns at least 10 wide (or their header) however narrow", () => {
@@ -140,8 +164,8 @@ describe("table", () => {
       const lines = formatTable(["Long header", "B"], rows, {
         maxWidth: 5,
       }).split("\n");
-      assert.strictEqual(lines[0], " Long header | B          ");
-      assert.strictEqual(lines[2], ` ${"a".repeat(10)}… | ${"b".repeat(9)}… `);
+      assert.strictEqual(lines[0], " Long header | B");
+      assert.strictEqual(lines[2], ` ${"a".repeat(10)}… | ${"b".repeat(9)}…`);
     });
 
     it("eliminates unnecessary whitespace in wide columns", () => {

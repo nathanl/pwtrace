@@ -82,7 +82,7 @@ describe("Edge cases", () => {
     const res = cli("show", file);
     expect(res.code).to.equal(0);
     expect(res.stderr).to.include("could not parse trace.stacks");
-    expect(res.stdout).to.match(/^ 1 +\|.*\| — +\| *$/m);
+    expect(res.stdout).to.match(/^ 1 +\|.*\| —$/m);
   });
 
   it("network --format json prints [] when nothing matches", () => {

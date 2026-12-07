@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `show` sizes its columns by their content: a column made wide by a few long cells (e.g. Error, with one failure in a long run) is narrowed first, leaving the room to columns that need it, such as Target. A column with nothing in it (Error, when nothing failed) is left out, and lines have no trailing spaces (`--wide` padded every row to the longest error)
 - `show` and `summary` say why the test failed on the result line: `Result: FAILED at step 27: <first line of its error>`, so the table's Error column, which is cut to fit, isn't needed to see it. `show`'s header is now two lines (`Duration | Actions`, then `Result`)
 - `show` and `summary` list recovered errors under the result, grouped by action and message with the steps they happened at, and note common kinds: "Execution context was destroyed" (a navigation race; usually harmless) and invalid selectors (probably a test bug, as they can never match). JSON `recovered_errors` entries have a `note`
 - `console` says when messages include logged objects or arrays, which the trace only records as the browser's one-level preview (e.g. `{user: Object, n: 3}`), so their contents can't be shown. JSON messages have `object_preview`
@@ -74,7 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- A missing source location shows as "—" in `show` (was "(Not captured)"), and as "not recorded in the trace" in `step`. When pwtrace falls back to the line of the test step a call is in (the trace has none for the call itself), `show` marks it `(group)`, `step` says so, and JSON has `source_from_group`
+- A missing source location shows as "—" in `show` (was "(Not captured)"), and as "not recorded in the trace" in `step`. When pwtrace falls back to the line of the test step a call is in (the trace has none for the call itself), `show` marks it with `*` and a footnote, `step` says so, and JSON has `source_from_group`
 - `dom`'s simplified HTML keeps test ID attributes (`data-testid`, `data-test-id`, `data-test`, `data-qa`, `data-cy`), and in `--selector` and `--interactive` listings is labelled "HTML (main attributes only)", since "Attributes" above it lists every one
 - `dom --action`, for a step with no action snapshot, suggests `--after` or the default (before) snapshot
 - `screenshot --list` lists the screenshots taken during the step and the nearest one before and after it, instead of every screenshot in the trace; `--all` lists every one. Indexes are unchanged, so `--index` works either way. JSON adds `time_filtered` and `total`
