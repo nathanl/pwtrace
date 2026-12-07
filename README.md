@@ -78,6 +78,8 @@ Duration: 2.3s | Actions: 4 | Result: FAILED
 
 When your tests include step metadata using `tracingGroup`, an additional "Test Step" column appears automatically, grouping related actions. Steps are 1-indexed. Actions include user operations (click, fill, goto) and selected internal events (e.g., evaluateExpression) as recorded by the Playwright trace.
 
+Step numbers are pwtrace's own: every row counts, including `newPage`, `tracingGroup` rows (the start of each test step) and internal calls. So they don't match the numbering of your test's own steps; use the numbers from `show` with the other commands.
+
 The "Source" column shows the file and line in your test code that made each call (e.g., `login.spec.ts:42`). It comes from the trace's `trace.stacks` file, which Playwright writes when tracing with `sources: true` (the Playwright test runner does this by default). For traces without it, pwtrace falls back to the source location of the enclosing test step, if recorded. Otherwise it shows "(Not captured)".
 
 ```
@@ -150,7 +152,7 @@ Console Errors (during this step):
   [error] +0.12s  Uncaught TypeError: Cannot read properties of undefined (reading 'id')
 ```
 
-**Note:** "Locator" is the readable form of Playwright's internal "Selector" (shown only when they differ). For `fill` and `type`, a "Value" line shows the text entered; values typed into password fields are shown as `<redacted>`, here and in the call log. The Call Log is Playwright's own log for the action. For a timeout it usually says why: no element matched, several matched, or the element was disabled, hidden or covered. Failed requests (HTTP errors or no response) made during the step are listed too. Console errors (including uncaught page errors) are those logged during the step: from when it started until the next step started, so errors that show up after an action finishes still count. The time shown is relative to the step's start. In traces with several tabs, only messages from the step's own tab are shown.
+**Note:** "Locator" is the readable form of Playwright's internal "Selector" (shown only when they differ). For `fill` and `type`, a "Value" line shows the text entered; values typed into password fields are shown as `<redacted>`, here and in the call log. The Call Log is Playwright's own log for the action, with repeated retries collapsed (e.g. `retrying click action (×5)`; JSON `call_log` has every line). For a timeout it usually says why: no element matched, several matched, or the element was disabled, hidden or covered. Failed requests (HTTP errors or no response) made during the step are listed too. Console errors (including uncaught page errors) are those logged during the step: from when it started until the next step started, so errors that show up after an action finishes still count. The time shown is relative to the step's start. In traces with several tabs, only messages from the step's own tab are shown.
 
 In traces with several tabs, `step` shows which tab the step ran on, and its screenshot comes from that tab. Test Step context is shown when available (from `tracingGroup` annotations). Source displays the full file path of the call when the trace has source information (see [`show`](#show-tracefile---overview-default-command)).
 
@@ -276,6 +278,10 @@ URL: https://github.com/
 **Note:** The `--action` and `--after` flags are mutually exclusive. Playwright stores many snapshots as references to parts of earlier snapshots; these are resolved into the full DOM. When a step has no snapshot for the requested phase, the tool falls back to another phase of the same step (or the nearest snapshot in time) and displays a note. "Interactive" includes buttons, inputs (except `type="hidden"`), selects, textareas, links with `href`, and elements with common clickable ARIA roles (button, link, checkbox, tab, menuitem, etc.).
 
 iframe contents are shown inside their `<iframe>` element (with `src` set to the frame's URL), and `--selector` and `--interactive` search them too.
+
+The element the step acted on is marked `<!-- ← target -->` in `--action` and `--after` snapshots, labelled "(target of this step)" in `--selector` and `--interactive` listings, and has `"target": true` in their JSON.
+
+Simplified output (everything but `--raw`) leaves out whitespace-only text, the `<base>` element Playwright adds to every snapshot, and event handler attributes such as `onclick` (Playwright records them empty).
 
 Form fields show their live state when the snapshot was taken (typed values, checked boxes, selected options), not just the HTML attributes. Password field values are shown as `<redacted>`.
 

@@ -69,6 +69,71 @@ describe("DOM utilities", () => {
       expect(output).to.include("First");
       expect(output).to.include("Second");
     });
+
+    it("drops whitespace-only text and indents text", () => {
+      const input = [
+        "LABEL",
+        {},
+        "\n    ",
+        ["INPUT", { type: "checkbox" }],
+        " Remember me\n  ",
+      ];
+      expect(htmlArrayToString(input)).to.equal(
+        '<label>\n  <input type="checkbox">\n  Remember me\n</label>',
+      );
+    });
+
+    it("drops Playwright's injected <base>", () => {
+      const input = [
+        "HEAD",
+        {},
+        ["BASE", { href: "http://x/" }],
+        ["TITLE", {}, "T"],
+      ];
+      const output = htmlArrayToString(input);
+      expect(output).to.not.include("base");
+      expect(output).to.include("<title>T</title>");
+    });
+
+    it("keeps whitespace and <base> in raw output", () => {
+      const input = ["HEAD", {}, "\n  ", ["BASE", { href: "http://x/" }]];
+      const output = htmlArrayToString(input, { simplified: false });
+      expect(output).to.include('<base href="http://x/">');
+      expect(output).to.include("\n  \n");
+    });
+
+    it("marks the element the step acted on", () => {
+      const input = [
+        "FORM",
+        {},
+        ["BUTTON", { id: "a" }, "A"],
+        ["BUTTON", { id: "b", __playwright_target__: "" }, "B"],
+      ];
+      const lines = htmlArrayToString(input).split("\n");
+      expect(lines[1]).to.not.include("target");
+      expect(lines[2]).to.equal(
+        '  <button id="b">B</button>  <!-- ← target -->',
+      );
+    });
+
+    it("marks a target with children on its opening line", () => {
+      const input = [
+        "DIV",
+        { __playwright_target__: "call@3" },
+        ["SPAN", {}, "x"],
+        ["SPAN", {}, "y"],
+      ];
+      expect(htmlArrayToString(input).split("\n")[0]).to.equal(
+        "<div>  <!-- ← target -->",
+      );
+    });
+
+    it("shows short text even at the depth limit", () => {
+      const input = ["A", { href: "/help" }, "Help"];
+      expect(htmlArrayToString(input, { maxDepth: 0 })).to.equal(
+        '<a href="/help">Help</a>',
+      );
+    });
   });
 
   describe("findAllNodes()", () => {

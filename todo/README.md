@@ -4,7 +4,6 @@ Stories for known problems and improvements, mostly from hands-on testing before
 
 Ordered roughly by value for LLM debugging:
 
-1. [Reduce noise in `dom` and call log output](output-noise.md)
 1. [Reject invalid and conflicting flags](flag-validation.md)
 1. [`screenshot --output` silently writes to a temp dir](screenshot-output-dir.md)
 1. [Validate `PWTRACE_*` environment variables like the flags](env-var-validation.md)

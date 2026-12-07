@@ -190,3 +190,52 @@ describe("show/step targets", () => {
     expect(run("step", LOGIN, "6")).to.include('fill("a@b.c")');
   });
 });
+
+describe("collapseCallLog()", () => {
+  const { collapseCallLog } = require("../lib/describe");
+  const retry = (wait) => [
+    "retrying click action",
+    ...(wait ? [`  waiting ${wait}ms`] : []),
+    "  waiting for element to be visible, enabled and stable",
+    "  element is not enabled",
+  ];
+
+  it("collapses repeated retry blocks, ignoring back-off waits", () => {
+    const log = [
+      "waiting for locator('#d')",
+      "  locator resolved to <button disabled>",
+      "attempting click action",
+      "  waiting for element to be visible, enabled and stable",
+      "  element is not enabled",
+      ...retry(),
+      ...retry(20),
+      ...retry(100),
+      "retrying click action",
+      "  waiting 500ms",
+    ];
+    expect(collapseCallLog(log)).to.deep.equal([
+      "waiting for locator('#d')",
+      "  locator resolved to <button disabled>",
+      "attempting click action",
+      "  waiting for element to be visible, enabled and stable",
+      "  element is not enabled",
+      "retrying click action (×4)",
+      "  waiting for element to be visible, enabled and stable",
+      "  element is not enabled",
+    ]);
+  });
+
+  it("keeps blocks whose details differ", () => {
+    const log = [
+      ...retry(),
+      "retrying click action",
+      "  element is not visible",
+    ];
+    expect(collapseCallLog(log)).to.deep.equal(log);
+  });
+
+  it("leaves a log without repeats unchanged", () => {
+    const log = ["waiting for locator('#x')", "  waiting 100ms"];
+    expect(collapseCallLog(log)).to.deep.equal(log);
+  });
+});

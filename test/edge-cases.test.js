@@ -101,6 +101,83 @@ describe("Edge cases", () => {
     const file = makeTrace("no-errors", click("c@1", 10, 20));
     expect(cli("summary", file).stdout).to.not.include("Page errors");
   });
+  it("step collapses repeated retries; JSON keeps the full log", () => {
+    const lines = [
+      "attempting click action",
+      "  element is not enabled",
+      ...Array.from({ length: 6 }, (_, i) => [
+        "retrying click action",
+        `  waiting ${(i + 1) * 100}ms`,
+        "  element is not enabled",
+      ]).flat(),
+    ];
+    const log = lines.map((message, i) => ({
+      type: "log",
+      callId: "c@1",
+      time: 10 + i,
+      message,
+    }));
+    const file = makeTrace("retries", [...click("c@1", 10, 60), ...log]);
+    const text = cli("step", file, "1").stdout;
+    expect(text).to.include("  retrying click action (×6)\n");
+    expect(text.match(/element is not enabled/g)).to.have.length(2);
+    const out = JSON.parse(cli("step", file, "1", "--format", "json").stdout);
+    expect(out.call_log).to.have.length(lines.length);
+  });
+
+  describe("dom target marker", () => {
+    it("marks the clicked element in the action snapshot", () => {
+      const text = cli("dom", LOGIN, "--step", "8", "--action").stdout;
+      expect(text).to.include(
+        '<button id="submit" type="submit">Sign In</button>  <!-- ← target -->',
+      );
+      expect(text).to.not.include("<base");
+      expect(text).to.not.match(/\n\s*\n\s*\n/);
+    });
+
+    it("labels the target in --interactive and JSON", () => {
+      const text = cli(
+        "dom",
+        LOGIN,
+        "--step",
+        "8",
+        "--action",
+        "--interactive",
+      ).stdout;
+      expect(text).to.match(
+        /Element \d+ \(target of this step\):\n {2}Tag: BUTTON/,
+      );
+      const out = JSON.parse(
+        cli(
+          "dom",
+          LOGIN,
+          "--step",
+          "8",
+          "--action",
+          "--interactive",
+          "--format",
+          "json",
+        ).stdout,
+      );
+      const targets = out.elements.filter((e) => e.target);
+      expect(targets).to.have.length(1);
+      expect(targets[0].attrs.id).to.equal("submit");
+    });
+
+    it("omits blanked-out event handler attributes from listings", () => {
+      const text = cli(
+        "dom",
+        LOGIN,
+        "--step",
+        "8",
+        "--selector",
+        "form",
+      ).stdout;
+      expect(text).to.include('id="login"');
+      expect(text).to.not.include("onsubmit");
+    });
+  });
+
   describe("console levels", () => {
     const msg = (messageType, text, time) => ({
       type: "console",

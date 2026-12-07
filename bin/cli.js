@@ -111,6 +111,8 @@ program
    - "Tab" column appears when the trace has more than one page
    - Target shows locators as you'd write them, fill values (passwords
      redacted), wait times, and URL patterns
+   - Step numbers count every row (newPage, tracingGroup, internal calls),
+     so they differ from your test's own steps. Use them with other commands
 `,
   )
   .action(run(showCommand));
@@ -177,6 +179,8 @@ program
  
  NOTES:
    - Source shows full file path when available, or "(Not captured)" if not
+   - Repeated retries in the call log are collapsed, e.g.
+     "retrying click action (×5)"; --format json has every line
 `,
   )
   .action(run(stepCommand));
@@ -276,6 +280,12 @@ program
    State changed?         Compare --step N vs --step N --after
    Page navigated?        Use --action to see DOM during navigation
    Need raw HTML?         Use --raw for unprocessed DOM
+
+ NOTES:
+   - With --action or --after, the element the step acted on is marked
+     <!-- ← target --> ("target": true in --selector/--interactive JSON)
+   - Simplified output leaves out whitespace-only text, Playwright's
+     injected <base> and empty event handlers (onclick etc.)
 `,
   )
   .action(run(domCommand));
