@@ -71,6 +71,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `show` no longer has a "Test Step" column, which repeated each group's title on every row in it: a test step's (or `tracingGroup`'s) title is its Target, and the actions inside it are indented under it in the Action column. `tracingGroup` is shown as `group` (also in JSON `method`)
+- `show` and `network` cut their tables to fit the terminal (160 columns when not a terminal, or `COLUMNS`), ending cut cells in `…`. `--wide` shows them in full
+- Targets in Playwright Test traces show the locator as the test wrote it (e.g. `getByLabel('Email')`), which the runner records, instead of one rebuilt from the selector. Rebuilt locators now handle `and()`, `or()`, `filter({ has })`, `filter({ hasNot })` and `filter({ hasNotText })`; these were shown as raw selectors (`... >> internal:and="internal:label=..."`)
 - Times in text output (`console`, `network`, `screenshot --list`) count from the start of the trace. They used Playwright's clock, which starts with the browser, so in a browser reused across tests the first request could show as minutes in. JSON keeps Playwright's clock and adds `trace_start_ms` to `show` and `summary` (and `screenshot --list`) to subtract
 
 - **BREAKING**: Requires Node.js 22.12 or later (Node 18 and 20 are end-of-life)

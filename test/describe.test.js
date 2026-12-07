@@ -60,6 +60,32 @@ describe("toLocator()", () => {
       "locator('li').filter({ hasText: 'Done' })",
     ],
     ['internal:text="it\'s"i', "getByText('it\\'s')"],
+    [
+      'li >> internal:has-not-text="Done"i',
+      "locator('li').filter({ hasNotText: 'Done' })",
+    ],
+    // Combined locators: and(), or(), filter({ has }), filter({ hasNot })
+    [
+      `css=input:not([type='hidden']),textarea >> internal:and="internal:label=\\"Email Address\\"i" >> visible=true`,
+      "locator('input:not([type=\\'hidden\\']),textarea').and(getByLabel('Email Address')).filter({ visible: true })",
+    ],
+    [
+      'internal:role=button >> internal:or="#save"',
+      "getByRole('button').or(locator('#save'))",
+    ],
+    [
+      'li >> internal:has="internal:role=checkbox"',
+      "locator('li').filter({ has: getByRole('checkbox') })",
+    ],
+    [
+      'li >> internal:has-not=".done"',
+      "locator('li').filter({ hasNot: locator('.done') })",
+    ],
+    // ...left as they are when the inner selector isn't recognized
+    [
+      'li >> internal:and="internal:unknown=x"',
+      'li >> internal:and="internal:unknown=x"',
+    ],
     // Unrecognized internal parts are left as they are
     ["internal:unknown=x", "internal:unknown=x"],
   ];
@@ -68,6 +94,29 @@ describe("toLocator()", () => {
       expect(toLocator(selector)).to.equal(expected);
     });
   }
+});
+
+describe("actionLocator()", () => {
+  const { actionLocator } = require("../lib/describe");
+  it("prefers the locator the test runner recorded", () => {
+    const action = {
+      locator: "getByLabel('Email')",
+      params: { selector: 'css=input >> internal:and="x"' },
+    };
+    expect(actionLocator(action)).to.equal("getByLabel('Email')");
+  });
+  it("shows a recorded locator('css') as just the CSS", () => {
+    expect(actionLocator({ locator: "locator('#user')" })).to.equal("#user");
+    expect(actionLocator({ locator: "locator('[name=\\'q\\']')" })).to.equal(
+      "[name='q']",
+    );
+  });
+  it("otherwise rebuilds one from the selector", () => {
+    const params = { selector: 'internal:role=button[name="Go"i]' };
+    expect(actionLocator({ params })).to.equal(
+      "getByRole('button', { name: 'Go' })",
+    );
+  });
 });
 
 describe("describeTarget()", () => {

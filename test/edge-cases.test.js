@@ -310,7 +310,7 @@ describe("Edge cases", () => {
       expect(show.failed_step).to.equal(4);
       expect(show.recovered_errors.map((e) => e.step)).to.deep.equal([1]);
       expect(show.actions[2]).to.include({
-        method: "tracingGroup",
+        method: "group",
         status: "failed",
         recovered: false,
         failed_step: 4,
@@ -340,6 +340,38 @@ describe("Edge cases", () => {
         "failed",
         "passed",
       ]);
+    });
+  });
+
+  describe("table width", () => {
+    let file;
+    before(() => {
+      file = makeTrace(
+        "wide",
+        click("c@1", 10, 60, {
+          params: { selector: `#${"very-long-id-".repeat(10)}` },
+        }),
+      );
+    });
+    const width = (text) =>
+      Math.max(...text.split("\n").map((line) => line.length));
+
+    it("show and network fit 160 columns when piped, or COLUMNS", () => {
+      const text = cli("show", file).stdout;
+      expect(width(text)).to.equal(160);
+      expect(text).to.include("…");
+      const narrow = spawnSync(
+        process.execPath,
+        [path.join(ROOT, "bin/cli.js"), "show", file],
+        { encoding: "utf8", env: { ...process.env, COLUMNS: "100" } },
+      ).stdout;
+      expect(width(narrow)).to.equal(100);
+    });
+
+    it("--wide shows the table in full", () => {
+      const text = cli("show", file, "--wide").stdout;
+      expect(text).to.include("very-long-id-".repeat(10));
+      expect(text).not.to.include("…");
     });
   });
 

@@ -43,6 +43,9 @@ function formatOption({ table = false } = {}) {
 
 const program = new Command();
 
+const WIDE_HELP =
+  "Show the table in full instead of cutting it to fit the terminal (160 columns when not a terminal)";
+
 program
   .name("pwtrace")
   .description(
@@ -100,6 +103,7 @@ program
   .command("show <tracefile>", { isDefault: true })
   .description("Show trace overview with action table highlighting failures")
   .addOption(formatOption({ table: true }))
+  .option("--wide", WIDE_HELP)
   .addHelpText(
     "after",
     `
@@ -130,6 +134,10 @@ program
      other commands
    - Playwright Test traces also list hooks, test.step blocks and
      assertions, and errors outside any step ("Error (not in any step)")
+   - A group's (hook's, test step's) title is its Target; the actions in
+     it are indented under it in the Action column
+   - The table is cut to fit the terminal (160 columns when piped), cells
+     ending in "…"; --wide shows it in full
    - Result: Playwright Test traces record whether the test failed; for
      other traces, the run FAILED if its last action did. Other failed
      actions are "(recovered)": the test carried on. A test step is ✗
@@ -383,6 +391,7 @@ program
     "--failed",
     "Show only failed requests (status >= 400 or no response), with failure reason and response body",
   )
+  .option("--wide", WIDE_HELP)
   .option(
     "--step <number>",
     "Show only requests made during a step (until the next step starts)",

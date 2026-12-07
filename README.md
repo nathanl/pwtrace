@@ -87,7 +87,7 @@ Any other failed action is a **recovered error**: still ✗, with "(recovered)" 
 
 #### Test Step Support
 
-When the trace has test steps (`test.step()` blocks and hooks in Playwright Test traces, or `tracingGroup` in others), an additional "Test Step" column appears automatically, grouping related actions. Steps are 1-indexed. Actions include user operations (click, fill, goto) and selected internal events (e.g., evaluateExpression) as recorded by the Playwright trace.
+Test steps (`test.step()` blocks and hooks in Playwright Test traces, or `tracingGroup` groups in others, shown as `group`) get a row of their own, with their title as the Target. The actions inside them are indented under them in the Action column. In JSON, each action has its innermost test step's title as `step_title`, and its depth as `nesting_depth`. Steps are 1-indexed. Actions include user operations (click, fill, goto) and selected internal events (e.g., evaluateExpression) as recorded by the Playwright trace.
 
 Step numbers are pwtrace's own: every row counts, including `newPage`, the start of each test step or hook, and internal calls. So they don't match the numbering of your test's own steps; use the numbers from `show` with the other commands.
 
@@ -105,40 +105,32 @@ A failed assertion shows the runner's full error message (expected and received 
 The "Source" column shows the file and line in your test code that made each call (e.g., `login.spec.ts:42`). It comes from the trace's `trace.stacks` file, which Playwright writes when tracing with `sources: true` (the Playwright test runner does this by default). For traces without it, pwtrace falls back to the source location of the enclosing test step, if recorded. Otherwise it shows "(Not captured)".
 
 ```
-Duration: 3.9s | Actions: 12 | Result: FAILED
+Duration: 1.2s | Actions: 10 | Result: FAILED
 
- #  | Status | Action             | Target                | Duration | Test Step                         | Source            | Error
-──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- 1  | ✓      | newPage            |                       | 52ms     |                                   |                   |
- 2  | ✓      | goto               | https://example.com   | 143ms    |                                   |                   |
- 3  | ✓      | evaluateExpression |                       | 2ms      | Setup - Navigate to homepage      | homepage_test.ts:10 |
- 4  | ✓      | waitForTimeout     |                       | 301ms    | Setup - Navigate to homepage      | homepage_test.ts:10 |
- 5  | ✓      | evaluateExpression |                       | 1ms      | Find and click documentation link | homepage_test.ts:15 |
- 6  | ✓      | click              | a[href*="iana"]       | 532ms    | Find and click documentation link | homepage_test.ts:15 |
- 7  | ✓      | waitForTimeout     |                       | 500ms    | Find and click documentation link | homepage_test.ts:15 |
- 8  | ✓      | evaluateExpression |                       | 2ms      | Verify header text                | homepage_test.ts:20 |
- 9  | ✓      | click              | h1                    | 23ms     | Verify header text                | homepage_test.ts:20 |
- 10 | ✓      | waitForTimeout     |                       | 301ms    | Verify header text                | homepage_test.ts:20 |
- 11 | ✓      | evaluateExpression |                       | 1ms      | Click non-existent button         | homepage_test.ts:25 |
- 12 | ✗      | click              | button#does-not-exist | 2.0s     | Click non-existent button         | homepage_test.ts:25 | Timeout 2000ms exceeded.
+ #  | Status | Action              | Target                              | Duration | Source            | Error
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ 1  | ✓      | newPage             |                                     | 44ms     | login.spec.ts:4   |
+ 2  | ✓      | test.step           | Log in                              | 150ms    | login.spec.ts:6   |
+ 3  | ✓      |   test.step         | Open page                           | 19ms     | login.spec.ts:7   |
+ 4  | ✓      |     goto            | https://example.com/login           | 14ms     | login.spec.ts:8   |
+ 5  | ✓      |   test.step         | Submit credentials                  | 131ms    | login.spec.ts:10  |
+ 6  | ✓      |     fill            | #email = "a@b.c"                    | 22ms     | login.spec.ts:11  |
+ 7  | ✓      |     fill            | getByLabel('Password') = <redacted> | 38ms     | login.spec.ts:12  |
+ 8  | ✓      |     click           | #submit                             | 35ms     | login.spec.ts:13  |
+ 9  | ✓      |     waitForSelector | #msg:has-text('status')             | 25ms     | login.spec.ts:14  |
+ 10 | ✗      | click               | button#does-not-exist               | 1000ms   | login.spec.ts:17  | Timeout 1000ms exceeded.
 ```
 
-The Target column shows what each action acted on and its key argument: typed values for `fill` (`<redacted>` for password fields), the key for `press`, the wait time for `waitForTimeout`, the URL pattern for `waitForURL` (shown as `waitForNavigation`), and so on. Locators are shown the way you'd write them in a test, e.g. `getByRole('button', { name: 'Save' })`. Plain CSS selectors are shown as they are.
+The Target column shows what each action acted on and its key argument: typed values for `fill` (`<redacted>` for password fields), the key for `press`, the wait time for `waitForTimeout`, the URL pattern for `waitForURL` (shown as `waitForNavigation`), and so on. Locators are shown the way you'd write them in a test, e.g. `getByRole('button', { name: 'Save' })`; in Playwright Test traces, exactly as the test wrote them (the runner records that). Plain CSS selectors are shown as they are.
 
 When a trace has more than one page (tab), a "Tab" column shows which tab each step ran on (1 = the first page seen in the trace). Steps that don't belong to a page, like `newPage`, have no tab.
 
-Nested tracing groups are indented:
+The table is cut to fit the terminal, with cut cells ending in `…`: the widest columns (usually Target and Error) are narrowed first. When output isn't a terminal (piped, or run by an agent), it fits 160 columns, or `COLUMNS` if set. `--wide` shows the table in full; `step` and JSON output are never cut.
 
-```
- #  | Test Step
-─────────────────────────────────────
- 1  | User Management
- 2  |   → Navigate to user page
- 3  |     Navigate to user page
- 4  |     Navigate to user page
- 5  |   → Create new user
- 6  |     Create new user
-```
+**Options:**
+
+- `--wide` - Show the table in full instead of cutting it to fit the terminal
+- `--format <format>` - Output format: `table` (or `text`), `json` (default: `table`)
 
 ### `step <tracefile> <N>` - Deep dive into one step
 
@@ -423,6 +415,7 @@ GET http://localhost:1/ → ✗ net::ERR_CONNECTION_REFUSED (3ms; at 1.61s, step
 
 - `--failed` - Show only failed requests: HTTP status >= 400, or no response at all (connection refused, DNS failure, aborted). Shows text response bodies; in JSON output as `response_body`
 - `--step <number>` - Show only requests made during a step
+- `--wide` - Show the table in full instead of cutting it to fit the terminal (see [`show`](#show-tracefile---overview-default-command))
 - `--format <format>` - Output format: `table` (or `text`), `json` (default: `table`)
 
 ## JSON Output

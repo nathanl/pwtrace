@@ -75,7 +75,8 @@ describe("Playwright Test traces", () => {
     expect(text).to.match(
       /^ 10 \| ✗ .*\| expect\(locator\)\.toHaveText\(expected\) failed *$/m,
     );
-    expect(text).to.include("  → submit");
+    expect(text).to.match(/\| {3}test\.step +\| submit +\|/);
+    expect(text).to.match(/\| {5}click +\| #go +\|/);
     expect(text).to.not.include("Received:");
   });
 

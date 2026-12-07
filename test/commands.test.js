@@ -97,13 +97,15 @@ describe("CLI Commands", () => {
       expect(json.result).to.equal("PASSED");
     });
 
-    it("should show test step groups with proper indentation", () => {
+    it("shows groups by title, with their actions indented under them", () => {
       const result = runCommand(`node bin/cli.js show ${LOGIN_TRACE}`);
 
-      expect(result.stdout).to.include("Test Step");
-      expect(result.stdout).to.match(/\| Login flow +\|/);
-      expect(result.stdout).to.match(/\| {3}→ Submit credentials +\|/);
-      expect(result.stdout).to.match(/\| {5}Submit credentials +\|/);
+      expect(result.stdout).to.not.include("Test Step");
+      expect(result.stdout).to.match(/\| group +\| Login flow +\|/);
+      expect(result.stdout).to.match(/\| {3}group +\| Submit credentials +\|/);
+      expect(result.stdout).to.match(/\| {5}fill +\| #email = "a@b.c" +\|/);
+      // A group's title appears only on its own row
+      expect(result.stdout.match(/Submit credentials/g)).to.have.length(1);
     });
 
     it("should include nesting depth in JSON output", () => {

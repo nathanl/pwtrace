@@ -124,6 +124,26 @@ describe("table", () => {
       assert.strictEqual(lines[3], " XX | YY | ZZ ");
     });
 
+    it("narrows the widest columns to fit maxWidth, ending cut cells in …", () => {
+      const headers = ["#", "Target", "Error"];
+      const rows = [["1", "x".repeat(50), "e".repeat(30)]];
+      const lines = formatTable(headers, rows, { maxWidth: 40 }).split("\n");
+      for (const line of lines) assert.strictEqual(line.length, 40);
+      assert.strictEqual(
+        lines[2],
+        ` 1 | ${"x".repeat(14)}… | ${"e".repeat(15)}… `,
+      );
+    });
+
+    it("keeps columns at least 10 wide (or their header) however narrow", () => {
+      const rows = [["a".repeat(30), "b".repeat(30)]];
+      const lines = formatTable(["Long header", "B"], rows, {
+        maxWidth: 5,
+      }).split("\n");
+      assert.strictEqual(lines[0], " Long header | B          ");
+      assert.strictEqual(lines[2], ` ${"a".repeat(10)}… | ${"b".repeat(9)}… `);
+    });
+
     it("eliminates unnecessary whitespace in wide columns", () => {
       const headers = ["Method", "URL", "Status"];
       const rows = [
