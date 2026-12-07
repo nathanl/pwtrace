@@ -137,6 +137,8 @@ The Target column shows what each action acted on and its key argument: typed va
 
 When a trace has more than one page (tab), a "Tab" column shows which tab each step ran on (1 = the first page seen in the trace). Steps that don't belong to a page, like `newPage`, have no tab.
 
+`Duration` runs from the start of the trace to the end of its last step, the same clock as the times other commands show (seconds since the trace started).
+
 The table is cut to fit the terminal, with cut cells ending in `…`. Columns made wide by only a few long cells (e.g. Error, when one step of many failed) are narrowed first, so Target keeps its room; then the widest. The Error column is left out when nothing failed. When output isn't a terminal (piped, or run by an agent), it fits 160 columns, or `COLUMNS` if set. `--wide` shows the table in full; `step` and JSON output are never cut.
 
 **Options:**

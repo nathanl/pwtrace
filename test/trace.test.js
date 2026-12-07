@@ -83,7 +83,7 @@ describe("Trace", () => {
   });
 
   describe("getTotalDuration()", () => {
-    it("should calculate total duration as span from first start to last end", () => {
+    it("runs from the trace's start to the last action's end", () => {
       const trace = new Trace(PASSING_TRACE);
       trace.load();
 
@@ -91,10 +91,22 @@ describe("Trace", () => {
       expect(totalDuration).to.be.a("number");
       expect(totalDuration).to.be.greaterThan(0);
 
-      // Total duration should be max(endTime) - min(startTime)
+      // The trace starts a little before its first action; Duration is
+      // measured from there, like the times shown from the trace's start
       const minStart = Math.min(...trace.actions.map((a) => a.startTime));
       const maxEnd = Math.max(...trace.actions.map((a) => a.endTime));
-      expect(totalDuration).to.equal(maxEnd - minStart);
+      expect(trace.startTime).to.be.lessThan(minStart);
+      expect(totalDuration).to.equal(maxEnd - trace.startTime);
+      expect(totalDuration).to.equal(trace.sinceStart(maxEnd));
+    });
+
+    it("runs from the first action without a trace start time", () => {
+      const trace = new Trace(PASSING_TRACE);
+      trace.load();
+      trace.hasStartTime = false;
+      const minStart = Math.min(...trace.actions.map((a) => a.startTime));
+      const maxEnd = Math.max(...trace.actions.map((a) => a.endTime));
+      expect(trace.getTotalDuration()).to.equal(maxEnd - minStart);
     });
 
     it("should return 0 for empty trace", () => {

@@ -131,6 +131,7 @@ program
    - "Tab" column appears when the trace has more than one page
    - Target shows locators as you'd write them, fill values (passwords
      redacted), wait times, and URL patterns
+   - Duration runs from the start of the trace to the end of its last step
    - Step numbers count every row (newPage, test steps and hooks, internal
      calls), so they differ from your test's own steps. Use them with
      other commands
